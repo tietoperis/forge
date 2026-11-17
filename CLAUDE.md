@@ -11,7 +11,7 @@ Forge on henkilökohtainen, autonominen ohjelmistokehityksen harness, joka raken
 ## Nykyinen virstanpylväs
 
 Versio: v0.0 (havainnot ja ohut versio, ei Engineä)
-Virstanpylväs: K3 (ks. SPEC luku 18, taulukko "v0.0:n virstanpylväät")
+Virstanpylväs: K4 (ks. SPEC luku 18, taulukko "v0.0:n virstanpylväät")
 
 Toteuta vain nykyinen virstanpylväs. Älä rakenna myöhempien virstanpylväiden ominaisuuksia "valmiiksi". Rajapinnat saavat kuitenkin varautua niihin siten kuin määrittely kuvaa.
 
@@ -82,11 +82,14 @@ v0.0 (vaativat Dockerin):
 
 - `docker build -t forge-eval-runner evals/runner`: eval-kontin kuva
 - `evals/k1/run.sh P<n> [--answer "…"]`: K1-prompti tavallisella Claude Codella kontissa
-- `evals/hidden/score.sh <cli-bank|library-api> <toteutus> <tulos.json>`: piilotettu testisarja
-- `node evals/hidden/validate.mjs <cli-bank|library-api>`: testisarjan validointi (referenssi ja rikotut versiot)
+- `evals/hidden/score.sh <cli-bank|library-api|task-flow> <toteutus> <tulos.json>`: piilotettu testisarja
+- `node evals/hidden/validate.mjs <cli-bank|library-api|task-flow>`: testisarjan validointi (referenssi ja rikotut versiot)
 - `thin/run.sh --prompt <p.md> --work <dir> [--attach <f>] [--answers <a.md>]`: ohut versio kontissa (eval-tila `--answers`-lipulla)
 - `node --test thin/test/*.test.mjs`: ohuen version testit ilman mallikutsuja
 - `node thin/lint.mjs`: ohuen version tarkistukset ilman riippuvuuksia (syntaksi, käyttämättömät importit, välilyönnit)
+- `evals/k4/run.sh <A|B|C> <cli-bank|library-api|task-flow> <toisto>`: yksi K4-ajo ja sen pisteytys (`--dry-run` ilman mallikutsuja), ks. `evals/k4/README.md`
+- `node evals/k4/status.mjs`: K4-matriisin tila ja seuraavat ajettavat
+- `node evals/k4/summarize.mjs`: mediaani ja vaihteluväli haaroittain ja speksikohtaisesti (`evals/results/k4/summary.md`)
 
 v0.1:stä alkaen:
 

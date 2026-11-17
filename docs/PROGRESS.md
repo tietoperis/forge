@@ -4,7 +4,31 @@
 
 - **Versio:** v0.0 (havainnot ja ohut versio, ei Engineä)
 - **Valmiit virstanpylväät:** K1, K2, K3
-- **Seuraava:** K4 (kolmen haaran vertailu: 3 haaraa × 2 speksiä × 3 toistoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). CLAUDE.md:n "Nykyinen virstanpylväs" on päivitettävä K4:ksi, ja ajomäärä hyväksytettävä käyttäjällä ennen aloitusta. K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
+- **Käynnissä:** K4 (kolmen haaran vertailu: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). Valmistelu on tehty, ja ajosuunnitelma on hyväksytty. Varsinaisia ajoja ei ole aloitettu: käyttäjä ajaa ne myöhemmin osissa (ks. `evals/k4/README.md`). K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
+
+## K4: kolmen haaran vertailu (käynnissä)
+
+**Valmistelu tehty 2026-11-17, ajot tekemättä.**
+
+| Asia | Tila | Näyttö |
+| --- | --- | --- |
+| task-flow-speksi ja piilotettu sarja checkoutissa | commitoitu | commit "v0.0 K4 prep: holdout spec task-flow …" |
+| K4:n valmistelun prompti- ja `thin/`-muutokset | commitoitu | commit "v0.0 K4 prep: prompt-reader and critic 0.0.2 …"; `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → lint ok |
+| Käyttäjän tarkistukset (piilotetut sarjat, promptimuutos) | tehty | käyttäjä vahvisti 2026-11-17 |
+| SPEC: kolme speksiä, B:n syöte, mallit, rajapintavirheet | hyväksytty ja muutettu | SPEC luvut 14, 18 ja 20 ("Tarkennukset K4:ää varten") |
+| `evals/specs/README.md` ja CLAUDE.md (K4, task-flow komentoihin, K4-komennot) | hyväksytty ja muutettu | |
+| Ajotyökalut | valmis | `evals/k4/run.sh`, `status.mjs`, `summarize.mjs`, `lib/`; `node --test evals/k4/test/*.test.mjs` → 10/10 (tynkä-docker, ei mallikutsuja); `--dry-run` kaikille haaroille oikeassa repossa |
+| Ajosuunnitelma | hyväksytty | `evals/k4/README.md`: järjestys, neljä osaa, kesto, keskeytykset |
+| 27 ajoa, pisteytys, yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | |
+
+**Ajotyökalujen päätökset**
+
+- **Yksi komento per solu.** `evals/k4/run.sh <haara> <speksi> <toisto>` ajaa yhden solun ja pisteyttää sen heti. Tulokset menevät kansioon `evals/results/k4/<speksi>/<haara>-<toisto>/`, työkansiot ja A:n ja B:n transkriptit kansioon `~/forge-runs/k4/` repon ulkopuolelle.
+- **B odottaa C:tä.** B ei käynnisty, ennen kuin saman toiston C on pisteytetty ja sen `spec.md` on tallessa. Jos C pysähtyy ennen speksiä, B jää estetyksi, ja asiasta päätetään erikseen.
+- **Kysymykseen päättyvä A- tai B-ajo** jatkuu kerran kiinteällä vastauksella. Sääntö on sama molemmille haaroille, ja jatko kirjataan.
+- **Valideja tuloksia** ovat `stopped` (C pysähtyi) ja `done`, ja ne pisteytetään. `paused_limit` ja `error` ajetaan alusta `--retry`-lipulla, jolloin edellinen yritys arkistoidaan.
+- **Commitoimattomat muutokset estävät ajon.** `run.sh` kieltäytyy, jos `prompts/`-, `thin/`-, `evals/specs/`-, `evals/k4/`-, `evals/hidden/`- tai `evals/runner/`-hakemistossa on commitoimattomia muutoksia. Testit ohittavat tarkistuksen `K4_ALLOW_DIRTY=1`:llä.
+- **Rajapintatarkistus** on automaattinen esiluokittelu (`interface_error`, `suspect`, `ok`). `suspect` tarkistetaan käsin, ja päätös kirjataan `meta.json`:iin (`interfaceCheck.manual`).
 
 ## K3: ohut versio (valmis 2026-11-17)
 
@@ -97,11 +121,11 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
      - Aikavyöhyke testataan TZ-tempulla ilman kellon ohjausta, joten UTC-päivän käyttö jää yleensä huomaamatta.
      - Due-suodatin kiinnitetään `dueFrom`/`dueTo`-parametreiksi, ja olematon projekti on 404.
    - **Tulkinta:** rajapinnan kiinnitys on mittaussopimus eikä intake-vastaus. Siksi `interface.md` ohittaa `answers.md`:n lauseen, jonka mukaan API:n muoto on toteuttajan päätös. Tuotekäytös (trimmaus, aikavyöhyke, oletukset ym.) on vain `answers.md`:ssä ja `spec.md`:ssä.
-2. **Mallipariteetti (päätös).** K1:ssä haara A ajettiin Sonnetilla, ja C käyttää Opusta neljässä roolissa. Suositus: A ja B ajetaan `--model opus` -lipulla (paras tavallinen Claude Code), ja C ajetaan ennallaan.
-3. **Haaran B syöte (päätös).** Suositus: B saa saman toiston C-ajon intakessa tuottaman `spec.md`:n ja `interface.md`:n (SPECin "hyväksytty spec.md"). Silloin B vs. C mittaa vain orkestrointia. Vaihtoehto on nykyinen käsin kirjoitettu spec.md, joka on intaken laadun yläraja; se kirjataan silloin rajoitukseksi.
-4. **Piilotettujen sarjojen ihmistarkistus.** `evals/specs/*/answers.md` ja testien nimet (`grep '^test(' evals/hidden/*/tests/*.test.mjs`), noin 15 minuuttia.
-5. **Promptimuutoksen tarkistus.** `git diff` tiedostoille `prompts/roles/prompt-reader.md` ja `prompts/roles/critic.md`, noin 5 minuuttia.
-6. **K4 omaan sessioonsa.** Päivitä CLAUDE.md:n virstanpylvääksi K4. Ajomäärä: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa; C-ajo on noin 13 agenttiajoa ja 10–20 minuuttia, A- ja B-ajot 1–5 minuuttia. Ajot jaetaan usealle päivälle.
+2. **Mallipariteetti (päätös).** *Hyväksytty 2026-11-17 suosituksen mukaan (SPEC luku 14).* K1:ssä haara A ajettiin Sonnetilla, ja C käyttää Opusta neljässä roolissa. Suositus: A ja B ajetaan `--model opus` -lipulla (paras tavallinen Claude Code), ja C ajetaan ennallaan.
+3. **Haaran B syöte (päätös).** *Hyväksytty 2026-11-17 suosituksen mukaan (SPEC luku 14, `evals/specs/README.md`).* Suositus: B saa saman toiston C-ajon intakessa tuottaman `spec.md`:n ja `interface.md`:n (SPECin "hyväksytty spec.md"). Silloin B vs. C mittaa vain orkestrointia. Vaihtoehto on nykyinen käsin kirjoitettu spec.md, joka on intaken laadun yläraja; se kirjataan silloin rajoitukseksi.
+4. **Piilotettujen sarjojen ihmistarkistus.** *Tehty 2026-11-17 (käyttäjä).* `evals/specs/*/answers.md` ja testien nimet (`grep '^test(' evals/hidden/*/tests/*.test.mjs`), noin 15 minuuttia.
+5. **Promptimuutoksen tarkistus.** *Tehty 2026-11-17 (käyttäjä).* `git diff` tiedostoille `prompts/roles/prompt-reader.md` ja `prompts/roles/critic.md`, noin 5 minuuttia.
+6. **K4 omaan sessioonsa.** *Valmistelu tehty 2026-11-17, ajot tekemättä (ks. K4-osio).* Päivitä CLAUDE.md:n virstanpylvääksi K4. Ajomäärä: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa; C-ajo on noin 13 agenttiajoa ja 10–20 minuuttia, A- ja B-ajot 1–5 minuuttia. Ajot jaetaan usealle päivälle.
 
 ## Päätökset
 
@@ -117,7 +141,7 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
 **K2**
 
 - **Rajapinta on eri asia kuin vaatimukset.** `interface.md` (käynnistys, komento tai reitit, JSON-muoto, virhestatukset) annetaan kaikille haaroille, myös A:lle promptin perään. Epäselvien kohtien vastaukset ovat vain `answers.md`:ssä ja `spec.md`:ssä. Käyttäjä hyväksyi intake-vastaukset 2026-11-17.
-- **Haaran B syöte** on valmis `spec.md` + `interface.md`, jotta toistot ovat vertailukelpoisia. Ohut versio (C) tuottaa oman speksinsä intakessa, ja sen kysymyksiin vastataan `answers.md`:n perusteella.
+- **Haaran B syöte** on valmis `spec.md` + `interface.md`, jotta toistot ovat vertailukelpoisia. *Korvattu K4:ssä 2026-11-17: B saa saman toiston C-ajon `spec.md`:n (SPEC luku 14).* Ohut versio (C) tuottaa oman speksinsä intakessa, ja sen kysymyksiin vastataan `answers.md`:n perusteella.
 - **Agenteille annettavat speksitiedostot ovat englanniksi**, kuten K1:n promptit. Dokumentaatio (README, VALIDATION) on suomeksi.
 - **Testit on kirjoitettu `node:test`-ajurilla ilman riippuvuuksia**, joten sama ajuri käy Python-CLI:lle ja TypeScript-API:lle. Testin nimi alkaa REQ-tunnisteilla, ja tulos raportoidaan vaatimuksittain.
 - **Testien pätevyys todennetaan rikotuilla versioilla** (`mutants.json`): jokaisen pitää kaatua sen vaatimuksen testiin, jonka se rikkoo.
@@ -139,14 +163,15 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
 
 ## Avoimet asiat
 
-- **K4** on tekemättä.
-- **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). K4:n ajoskriptin on tunnistettava tämä ja ajettava kyseinen toisto uudelleen.
-- **Piilotettujen sarjojen ihmistarkistus:** referenssit ja testit on kirjoittanut sama tekijä (Claude), joten yhteinen väärintulkinta ei näy. Käyttäjän kannattaa lukea `answers.md` ja testien nimet ennen K4:n ensimmäistä vertailuajoa. Sen jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
+- **K4:n ajot** ovat tekemättä: 27 ajoa, yhteenveto, `evals/mechanisms.md` ja päätös. Ohje on tiedostossa `evals/k4/README.md`, ja tilan näkee komennolla `node evals/k4/status.mjs`.
+- **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). *Hoidettu ajoskriptissä:* `evals/k4/run.sh` tunnistaa tilanteen (exit 3), ja toisto ajetaan alusta `--retry`-lipulla. Lisäksi task-flow'n C-ajo saattaa osua 30 agenttiajon kattoon. Kattoa ei muuteta K4:n aikana.
+- **Piilotettujen sarjojen muutokset:** käyttäjä tarkisti sarjat 2026-11-17. Ensimmäisen K4-ajon jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
 - **Rajapinnan noudattaminen K4:ssä:** K1:n tuotokset saivat 0 pistettä, koska rajapintaa ei ollut annettu. K4:ssä jokainen haara saa `interface.md`:n. Jos haara silti rikkoo rajapinnan, tulos on 0, ja se on kirjattava erikseen, jotta rajapintavirhettä ei tulkita toiminnalliseksi virheeksi.
-- **K4:n dokumentit päivitettävä ennen ajoja:**
+- **K4:n dokumentit päivitettävä ennen ajoja:** *tehty 2026-11-17 (SPEC luvut 14, 18 ja 20, `evals/specs/README.md`, CLAUDE.md).*
   - **Speksien määrä:** SPECin K4-rivi ja DoD puhuvat kahdesta speksistä, mutta task-flow on kolmas.
   - **Haaran B syöte:** jos kohdan 3 suositus hyväksytään (B saa C:n intakessa syntyneen `spec.md`:n), muutos koskee SPEC luvun 14 haaramäärittelyä, `evals/specs/README.md`:tä ja K2-päätöstä "Haaran B syöte". Käsin kirjoitetut `spec.md`:t jäävät silloin REQ-luetteloiksi, joihin piilotettujen testien tunnisteet viittaavat.
   - **Mallit:** kohdan 2 mallivalinnalla C:n Implementer (Sonnet) koodaa heikommalla mallilla kuin A ja B (Opus). C:n voitto on silloin konservatiivinen tulos, mutta C:n tappiota ei voi erottaa mallierosta.
-- **K4:n käyttö:** täysi vertailu on 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, ja lisäksi ohuen version ajot ovat monivaiheisia. K1:n ajot olivat lyhyitä (37–187 s), mutta haaran C ajot ovat pidempiä. Ajomäärä on hyväksytettävä etukäteen.
+- **K4:n käyttö:** käyttäjä hyväksyi ajosuunnitelman (27 ajoa) 2026-11-17. Ajot tehdään neljässä osassa (`evals/k4/README.md`).
+- **Sokkoreviewer** jätettiin pois K4:stä, koska se ei kuulu DoD:hen. Siksi task-flow'n UI-vaatimuksia (REQ-25–27) ja projektien omia testejä tai READMEa ei arvioida K4:ssä.
 - **SQLite bind-mountilla:** SQLite:n WAL-tila ei toimi macOS:n bind-mount-levyllä (`disk I/O error`). K2:n pisteytysskriptin on ajettava tietokantaa käyttävät toteutukset (esim. CRUD-API) kontin omalla levyllä.
 - **Mekanismikandidaatit** (toistuvat puutteet, failures.md:n yhteenveto) tulkitaan vasta K4:ssä `evals/mechanisms.md`:ssä.

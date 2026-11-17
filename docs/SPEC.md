@@ -707,6 +707,9 @@ Liput ovat `forge.config.yaml`:ssa, ja jokaisen ajon liput tallennetaan tuloksii
 - Vertailuspeksit `evals/specs/`: CLI-työkalu, CRUD-API, pieni SaaS-sovellus ja (v0.4:stä) muutos olemassa olevaan projektiin. Jokainen speksi kiinnittää ulkoisen rajapinnan (käynnistyskomento, komennot, reitit, portti), jotta eri pinoilla tehtyjä toteutuksia voi testata samalla tavalla. Speksissä on myös valmiit vastaukset intake-kysymyksiin (`answers.md`), jotta toistot ovat vertailukelpoisia.
 - **Piilotettu hyväksymistestisarja.** Jokaisella speksillä on `evals/hidden/<speksi>/`-hakemistossa mustan laatikon testisarja, joka kirjoitetaan speksin vaatimuksista ennen ensimmäistä ajoa. Mikään vertailtava haara ei näe sitä, eikä sitä liitetä konttiin. Sen läpäisyaste on ensisijainen mittari. Forgen omien porttien läpäisy ei ole vertailumittari, koska Forge kirjoittaa omat testinsä.
 - **Kolme haaraa:** (A) tavallinen Claude Code alkuperäisellä promptilla, (B) tavallinen Claude Code hyväksytyllä `spec.md`:llä ja (C) Forge. A:n ja B:n ero mittaa Spec Intaken hyödyn, B:n ja C:n ero orkestroinnin hyödyn.
+  - **Haaran B syöte:** B saa saman toiston C-ajon intakessa syntyneen ja hyväksytyn `spec.md`:n sekä speksin kiinnitetyn rajapinnan (`interface.md`). Silloin B:n ja C:n ero mittaa vain orkestrointia. Käsin kirjoitettu `spec.md` on vain REQ-luettelo, johon piilotettujen testien tunnisteet viittaavat; mikään haara ei saa sitä.
+  - **Mallit:** A ja B ajetaan parhaalla tavallisella mallilla (`--model opus`), C roolien mallipolitiikalla (luku 6). Jos C:n koodaava rooli käyttää heikompaa mallia, C:n voitto on konservatiivinen tulos, mutta tappiota ei voi erottaa mallierosta; tämä kirjataan tuloksiin.
+  - **Rajapintavirheet:** kaikki haarat saavat kiinnitetyn rajapinnan. Toteutus, joka rikkoo sen (asennus epäonnistuu tai lähes kaikki testit kaatuvat samaan käynnistys- tai yhteysvirheeseen), raportoidaan rajapintavirheenä erillään toiminnallisista virheistä.
 - **Toistot:** vähintään 3 ajoa haaraa ja speksiä kohti. Tuloksista raportoidaan mediaani ja vaihteluväli. Ero, joka on pienempi kuin haaran oma vaihteluväli, ei ole tulos.
 - **Ablaatio:** kun mekanismin pitämisestä päätetään, Forge ajetaan yhdellä speksillä kyseinen lippu pois päältä ja tulosta verrataan täyteen ajoon.
 - Lisäksi mitataan sokkoreviewerin löydökset (reviewer ei tiedä, mikä haara tuotti koodin), käyttö, kokonaisaika ja käyttäjän aktiivinen aika.
@@ -863,9 +866,9 @@ Jokainen versio on 4–8 virstanpylvästä, ja jokainen virstanpylväs on yksi C
 | v0.6 | Arena ja rinnakkaisuus (ehdollinen) | 6–8 |
 
 1. **v0.0 — Havainnot ja ohut versio (ei Engineä)**
-   - Sisältö: virheloki 5–6 oikeasta promptista tavallisella Claude Codella; vertailuspeksit CLI-työkalulle ja CRUD-API:lle intake-vastauksineen ja piilotettuine testisarjoineen; pisteytysskripti; ohut versio, jossa roolit (Prompt Reader, Architect, Critic, Test Author, Implementer, Reviewer) ovat Claude Code -agentteja, polkurajat hookeja, portit yksi skripti ja vaiheiden järjestys lyhyt ajoskripti; ensimmäinen kolmen haaran vertailu.
-   - DoD: `evals/failures.md` ja `evals/mechanisms.md` kirjoitettu; piilotetut testisarjat tarkistettu yhtä käsin läpikäytyä toteutusta vasten; vertailu (3 haaraa, 2 speksiä, 3 toistoa) tallennettu ja arvioitu.
-   - Päätös: jos ohut versio ei voita haaraa B piilotetulla testisarjalla kummallakaan speksillä, Engineä ei rakenneta ennen kuin prosessi on korjattu. Jos se voittaa, v0.1–v0.2 toteuttavat ne mekanismit, joiden hyöty näkyi.
+   - Sisältö: virheloki 5–6 oikeasta promptista tavallisella Claude Codella; vertailuspeksit CLI-työkalulle ja CRUD-API:lle sekä holdout-speksi verkkosovellukselle, jota promptien kirjoittaja ei ole nähnyt, intake-vastauksineen ja piilotettuine testisarjoineen; pisteytysskripti; ohut versio, jossa roolit (Prompt Reader, Architect, Critic, Test Author, Implementer, Reviewer) ovat Claude Code -agentteja, polkurajat hookeja, portit yksi skripti ja vaiheiden järjestys lyhyt ajoskripti; ensimmäinen kolmen haaran vertailu.
+   - DoD: `evals/failures.md` ja `evals/mechanisms.md` kirjoitettu; piilotetut testisarjat tarkistettu yhtä käsin läpikäytyä toteutusta vasten; vertailu (3 haaraa, 3 speksiä, 3 toistoa) tallennettu ja arvioitu.
+   - Päätös: jos ohut versio ei voita haaraa B piilotetulla testisarjalla yhdelläkään speksillä, Engineä ei rakenneta ennen kuin prosessi on korjattu. Jos se voittaa, v0.1–v0.2 toteuttavat ne mekanismit, joiden hyöty näkyi.
 2. **v0.1 — Ydin**
    - Sisältö: `shared`, `state` (atomiset kirjoitukset ja append-only loki), `runtime` (molemmat toteutukset, session jatkaminen), tilakone kokoprofiileineen, rivipohjainen CLI (`/intake`, `/plan`, `/approve`, `/build`, `/status`, `/budget`, `/resume`, `/stop`), INTAKE → SPEC → kevyt suunnitelma → APPROVE → peräkkäinen build jatkuvalla Implementer-sessiolla → deterministiset portit → DONE, polkurajat ja diff-tarkistus, mekanismiliput, agenttiajojen enimmäismäärät, loppuraportti Mikä löysi minkä -taulukolla, peruskontti ja `forge`-käynnistyskomento (kansioeristys, ei vielä verkkorajausta).
    - Rajaukset: rajavirhe ja loppuneet yritykset pysäyttävät ajon ja odottavat käyttäjää. Sessio vaihtuu vain tehtäväryhmän vaihtuessa, ilman siirtomuistiota.
@@ -908,7 +911,7 @@ Forgea ei rakenneta yhdellä promptilla. Jokainen versio jaetaan virstanpylväis
 | K1 | Virheloki: 5–6 oikeaa promptia tavallisella Claude Codella | `evals/failures.md` kirjattu; jokaisesta ajosta tulos ja puutteet |
 | K2 | Vertailuspeksit CLI-työkalulle ja CRUD-API:lle, intake-vastaukset, piilotetut testisarjat ja pisteytysskripti | Testisarjat ajettu yhtä käsin tarkistettua toteutusta vasten; virheelliset testit korjattu |
 | K3 | Ohut versio: roolitiedostot Claude Code -agentteina, polkuhookit, porttiskripti ja ajoskripti | Ohut versio vie CLI-speksin alusta loppuun ilman käsin tehtyjä korjauksia |
-| K4 | Kolmen haaran vertailu, 3 toistoa, molemmat speksit; mekanismirekisteri | Tulokset `evals/results/`-hakemistossa; päätös jatkosta kirjattu |
+| K4 | Kolmen haaran vertailu, 3 toistoa, kolme speksiä (cli-bank, library-api, task-flow); mekanismirekisteri | Tulokset `evals/results/`-hakemistossa; mediaani ja vaihteluväli haaroittain ja speksikohtaisesti; rajapintavirheet raportoitu erikseen toiminnallisista; päätös jatkosta kirjattu |
 
 **v0.1:n virstanpylväät**
 
@@ -960,6 +963,11 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Läpinäkyvyys (luku 13):** loppuraportin Mikä löysi minkä -taulukko.
 - **Suunnittelu (luku 8):** kevyt suunnitelma oletukseksi, Arena ehdolliseksi.
 - **Toteutusvaiheet (luku 18):** uusi v0.0, kevennetty v0.1, v0.2 jaettu kahtia, Existing Project Mode aikaistettu, Arena ja rinnakkaisuus viimeiseksi. Kokoarvio 6–10 tuhatta riviä.
+
+### Tarkennukset K4:ää varten (2026-11-17)
+
+- **Eval (luku 14):** haara B saa saman toiston C-ajon intakessa syntyneen `spec.md`:n ja kiinnitetyn rajapinnan; A ja B ajetaan Opusilla, C roolien mallipolitiikalla; rajapintavirheet raportoidaan erikseen.
+- **v0.0 (luku 18):** kolmas, holdout-speksi `task-flow` (verkkosovellus); K4 ja v0.0:n DoD kolmella speksillä; päätössääntö "yhdelläkään speksillä".
 
 ## Lähteet
 
