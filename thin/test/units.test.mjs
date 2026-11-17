@@ -41,6 +41,11 @@ test("policy: dangerous commands are blocked, normal ones are not", () => {
   for (const c of ["rm -rf /", "rm -fr src", "rm -r -f x", "rm --recursive --force x", "ls && rm -R -f x", "git push origin main", "git reset --hard HEAD~1", "git commit -am x", "cd x && git checkout main"]) {
     assert.ok(commandViolation(c), c);
   }
+  for (const c of ["rm -rf /tmp/x", "rm -rf /work/../tmp/x", "cd /tmp && rm -rf gt", "cd / && rm -rf tmp", "cd /tmp && rm -rf ../etc", "rm -rf $HOME/x"]) {
+    // rm -rf is allowed only when every target resolves inside /tmp
+    if (c === "rm -rf /tmp/x" || c === "cd /tmp && rm -rf gt") assert.equal(commandViolation(c), null, c);
+    else assert.ok(commandViolation(c), c);
+  }
   for (const c of ["rm file.txt", "python3 -m pytest", "git status", "git diff HEAD", "git log --oneline", "npm test"]) {
     assert.equal(commandViolation(c), null, c);
   }
@@ -129,4 +134,16 @@ test("roles: every role file loads with constitution, version and StructuredOutp
   const constitutionLines = readFileSync(join(THIN, "..", "prompts", "constitution.md"), "utf8").split("\n").length;
   assert.ok(constitutionLines <= 40, `constitution has ${constitutionLines} lines`);
   assert.deepEqual(parseFrontmatter("no frontmatter").meta, {});
+});
+
+test("lint: the checker finds unused imports and whitespace problems, and thin/ has none", async () => {
+  const { lintSource, lintAll } = await import("../lint.mjs");
+  const bad = 'import { a, b as c } from "x";\nimport d from "y";\nconsole.log(a);\t\nlet x = 1; \n';
+  const issues = lintSource(bad);
+  assert.ok(issues.includes('unused import "c"'), issues.join("; "));
+  assert.ok(issues.includes('unused import "d"'), issues.join("; "));
+  assert.ok(!issues.includes('unused import "a"'));
+  assert.ok(issues.some((i) => i.includes("tab character")));
+  assert.ok(issues.some((i) => i.includes("trailing whitespace")));
+  assert.deepEqual(lintAll(), []);
 });

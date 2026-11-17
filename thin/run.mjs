@@ -109,7 +109,9 @@ save("run.json", meta);
 event("run.started", { project, mode: meta.mode });
 const baseCommit = git.checkpoint(project, "forge: intake");
 
-const rl = !answersText && process.stdin.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null;
+// Interactive mode needs a terminal; FORGE_INTERACTIVE_STDIN=1 allows a piped stdin (used by tests).
+const interactive = !answersText && (process.stdin.isTTY || process.env.FORGE_INTERACTIVE_STDIN === "1");
+const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
 async function askUser(text) {
   if (!rl) throw new Error("user input needed but no terminal is attached");
   const shown = Date.now();

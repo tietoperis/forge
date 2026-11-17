@@ -44,6 +44,8 @@ v0.0 ei sisällä TypeScript-monorepoa eikä Engineä. Sen tuotokset ovat:
 - Älä muuta piilotettua testisarjaa sen jälkeen, kun ensimmäinen vertailuajo on tehty, ilman käyttäjän hyväksyntää. Muutos mitätöi aiemmat tulokset.
 - Tallenna jokaiseen tulokseen Forgen versio, promptien versiot, mallit ja mekanismiliput.
 - Eval-ajot kuluttavat tilauksen käyttörajoja. Kerro etukäteen ajojen määrä ja odota hyväksyntä.
+- Älä muokkaa Forgen promptteja (`prompts/`) tai prosessia (`thin/`, myöhemmin `packages/`) piilotettujen testisarjojen tai holdout-speksien sisällön perusteella. Perustele promptimuutos virhelokilla (`evals/failures.md`) tai eval-tulosten yhteenvedolla, ja kirjaa se `prompts/CHANGELOG.md`:hen.
+- Sessio, joka kirjoittaa tai lukee `evals/hidden/`-sisältöä tai holdout-speksiä, ei muokkaa samassa sessiossa `prompts/`- tai `thin/`-hakemistoa. Tee tällaiset muutokset omassa sessiossaan.
 
 ## Tekniset linjaukset (v0.1:stä alkaen)
 
@@ -84,6 +86,7 @@ v0.0 (vaativat Dockerin):
 - `node evals/hidden/validate.mjs <cli-bank|library-api>`: testisarjan validointi (referenssi ja rikotut versiot)
 - `thin/run.sh --prompt <p.md> --work <dir> [--attach <f>] [--answers <a.md>]`: ohut versio kontissa (eval-tila `--answers`-lipulla)
 - `node --test thin/test/*.test.mjs`: ohuen version testit ilman mallikutsuja
+- `node thin/lint.mjs`: ohuen version tarkistukset ilman riippuvuuksia (syntaksi, käyttämättömät importit, välilyönnit)
 
 v0.1:stä alkaen:
 

@@ -1,11 +1,10 @@
 // Path and command policy shared by the PreToolUse hook and the post-run diff check.
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, posix, relative, resolve } from "node:path";
 import { matchesAny, normalise } from "./glob.mjs";
 
 export const ENGINE_ONLY = [".forge/**", ".git/**"];
 
 const BLOCKED_COMMANDS = [
-  [/\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*(r[a-zA-Z]*f|f[a-zA-Z]*r)/, "rm -rf is not allowed"],
   [/\bgit\s+push\b/, "git push is not allowed"],
   [/\bgit\s+reset\s+--hard\b/, "git reset --hard is not allowed"],
   [/\bgit\s+(commit|checkout|switch|stash|rebase|clean|restore|merge|cherry-pick|revert|branch\s+-[dD])\b/, "the engine manages git; do not change commits, branches or the working tree with git"],
@@ -33,15 +32,38 @@ export function writeViolation(rel, { writable, forbidden = [] }) {
 
 export function commandViolation(command) {
   for (const [re, reason] of BLOCKED_COMMANDS) if (re.test(command)) return reason;
-  // rm with recursive and force given as separate or long flags
-  for (const segment of command.split(/[;&|\n]+/)) {
-    const words = segment.trim().split(/\s+/);
+  return rmViolation(command);
+}
+
+const SCRATCH = "/tmp/";
+
+/**
+ * rm -rf is blocked unless every target is inside /tmp (scratch space outside the project).
+ * Follows `cd` within the same command so that `cd /tmp && rm -rf x` is recognised.
+ */
+function rmViolation(command) {
+  let cwd = null; // null = the project directory (or unknown)
+  for (const segment of command.split(/&&|\|\||[;&|\n]+/)) {
+    const words = segment.trim().split(/\s+/).filter(Boolean);
+    if (words[0] === "cd") {
+      const dir = words[1] ?? "~";
+      cwd = isAbsolute(dir) ? posix.normalize(dir) : cwd ? posix.join(cwd, dir) : null;
+      continue;
+    }
     const at = words.findIndex((w) => w === "rm" || w.endsWith("/rm"));
     if (at < 0) continue;
-    const flags = words.slice(at + 1).filter((w) => w.startsWith("-"));
+    const args = words.slice(at + 1);
+    const flags = args.filter((w) => w.startsWith("-"));
     const recursive = flags.some((f) => f === "--recursive" || (/^-[a-zA-Z]+$/.test(f) && /[rR]/.test(f)));
     const force = flags.some((f) => f === "--force" || (/^-[a-zA-Z]+$/.test(f) && f.includes("f")));
-    if (recursive && force) return "rm -rf is not allowed";
+    if (!(recursive && force)) continue;
+    const targets = args.filter((w) => !w.startsWith("-")).map((t) => t.replace(/^["']|["']$/g, ""));
+    const inScratch = (t) => {
+      if (t.includes("..") || t.includes("$") || t.includes("`")) return false;
+      const abs = isAbsolute(t) ? posix.normalize(t) : cwd ? posix.join(cwd, t) : null;
+      return abs !== null && abs.startsWith(SCRATCH) && abs.length > SCRATCH.length;
+    };
+    if (!targets.length || !targets.every(inScratch)) return "rm -rf is not allowed (except for paths inside /tmp)";
   }
   return null;
 }

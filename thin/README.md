@@ -12,8 +12,9 @@ thin/run.sh --prompt my-prompt.md --work ~/forge-runs/my-project
 thin/run.sh --prompt evals/specs/cli-bank/prompt.md --attach evals/specs/cli-bank/interface.md \
   --answers evals/specs/cli-bank/answers.md --work ~/forge-runs/k3/cli-bank-1
 
-# testit (ei mallikutsuja)
+# testit (ei mallikutsuja) ja tarkistukset
 node --test thin/test/*.test.mjs
+node thin/lint.mjs
 ```
 
 Vaatii Dockerin, kuvan `forge-eval-runner` (`docker build -t forge-eval-runner evals/runner`) ja tokenin tiedostossa `~/.forge/oauth_token`. Ajo tapahtuu kontissa, johon on liitetty vain työkansio sekä `thin/` ja `prompts/` vain luku -tilassa. `answers.md` välitetään stdinin kautta, joten se ei ole kontin levyllä, ja agentit eivät näe sitä.

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -156,4 +156,59 @@ test("a role whose output never matches the schema stops the run as invalid_outp
   ]);
   assert.equal(r.status, 3);
   assert.match(r.read(".forge/report.md"), /invalid_output/);
+});
+
+test("interactive mode: questions, spec correction and a plan change request before /approve", async () => {
+  const { spawn } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "thin-interactive-"));
+  const steps = [
+    { role: "prompt-reader", output: questions },
+    { role: "prompt-reader", resume: true, output: spec },
+    { role: "prompt-reader", resume: true, output: { ...spec, specMd: "We are building a done-marker with a newline." } },
+    { role: "architect", output: plan() },
+    { role: "critic", output: { strengths: "ok", findings: [] } },
+    { role: "architect", resume: true, output: plan({ stack: "bash, no python" }) },
+    { role: "test-author", write: { "tests/acc.sh": "grep -q done src/a.txt\n" }, output: { tests: [{ file: "tests/acc.sh", name: "req_1", requirementIds: ["REQ-1"] }], untestable: [], notes: "" } },
+    { role: "implementer", write: { "src/a.txt": "done\n" }, output: impl(["src/a.txt"]) },
+    { role: "reviewer", output: { summary: "fine", findings: [] } },
+  ];
+  writeFileSync(join(dir, "scenario.json"), JSON.stringify(steps));
+  writeFileSync(join(dir, "prompt.md"), "Make a done marker.");
+  const child = spawn("node", [join(THIN, "run.mjs"), "--project", join(dir, "work"), "--prompt", join(dir, "prompt.md")], {
+    env: { ...process.env, FORGE_INTERACTIVE_STDIN: "1", FORGE_CLAUDE_BIN: join(THIN, "test", "stub-claude.mjs"), FORGE_STUB_SCENARIO: join(dir, "scenario.json"), FORGE_STUB_STATE: join(dir, "stub-state"), FORGE_STUB_LOG: join(dir, "stub-log.jsonl") },
+  });
+  // Reply to each prompt only once it is shown, as a user would.
+  const replies = [
+    [/Format\?[\s\S]*> $/, ""], // accept the suggested answer
+    [/Errors\?[\s\S]*> $/, "exit 2 on bad input"],
+    [/Confirm the spec[^\n]*$/, "add a trailing newline"],
+    [/Type \/approve[^\n]*$/, "use bash only"],
+    [/Type \/approve[^\n]*$/, "/approve"],
+  ];
+  let out = "";
+  let pending = out.length;
+  child.stdout.on("data", (d) => {
+    out += d;
+    const fresh = out.slice(pending);
+    if (replies.length && replies[0][0].test(fresh)) {
+      pending = out.length;
+      child.stdin.write(`${replies.shift()[1]}\n`);
+    }
+  });
+  let err = "";
+  child.stderr.on("data", (d) => (err += d));
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  assert.equal(code, 0, out + err);
+  assert.equal(replies.length, 0, "every prompt was shown");
+  const project = join(dir, "work");
+  const q = JSON.parse(readFileSync(join(project, ".forge/intake/questions.json"), "utf8"));
+  assert.deepEqual(q.answers.map((a) => [a.questionId, a.answer, a.source]), [["Q1", "text", "user"], ["Q2", "exit 2 on bad input", "user"]]);
+  assert.equal(readFileSync(join(project, ".forge/spec.md"), "utf8"), "We are building a done-marker with a newline.");
+  const calls = readFileSync(join(dir, "stub-log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.match(calls[2].prompt, /does not accept the spec yet: add a trailing newline/);
+  assert.match(calls[5].prompt, /requests a change before approving: use bash only/);
+  assert.ok(!calls.some((c) => c.role === "answerer"), "no simulated answers in interactive mode");
+  const events = readFileSync(join(project, ".forge/log/events.jsonl"), "utf8");
+  assert.match(events, /"plan.approved","payload":\{"by":"user"\}/);
+  assert.match(readFileSync(join(project, ".forge/report.md"), "utf8"), /Stops: 3; questions: 2/);
 });
