@@ -3,8 +3,33 @@
 ## Tila
 
 - **Versio:** v0.0 (havainnot ja ohut versio, ei Engineä)
-- **Valmiit virstanpylväät:** K1, K2
-- **Seuraava:** K3 (ohut versio: roolitiedostot Claude Code -agentteina, polkuhookit, porttiskripti ja ajoskripti; DoD: ohut versio vie CLI-speksin alusta loppuun ilman käsin tehtyjä korjauksia). CLAUDE.md:n "Nykyinen virstanpylväs" on päivitettävä K3:ksi ennen aloitusta.
+- **Valmiit virstanpylväät:** K1, K2, K3
+- **Seuraava:** K4 (kolmen haaran vertailu: 3 haaraa × 2 speksiä × 3 toistoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). CLAUDE.md:n "Nykyinen virstanpylväs" on päivitettävä K4:ksi, ja ajomäärä hyväksytettävä käyttäjällä ennen aloitusta. K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
+
+## K3: ohut versio (valmis 2026-11-17)
+
+**DoD:** "Ohut versio vie CLI-speksin alusta loppuun ilman käsin tehtyjä korjauksia" → **täyttyi.**
+
+| DoD-kohta | Näyttö |
+| --- | --- |
+| CLI-speksi alusta loppuun | `thin/run.sh --prompt evals/specs/cli-bank/prompt.md --attach evals/specs/cli-bank/interface.md --answers evals/specs/cli-bank/answers.md --work ~/forge-runs/k3/cli-bank-1` → `run.finished ok=true`, exit 0, tila DONE. Kaikki vaiheet INTAKE → PLAN → APPROVE → TESTS → BUILD (4 tehtävää, kukin 1 yrityksellä) → VERIFY → IMPROVE → VERIFY → REVIEW → DONE |
+| Ilman käsin tehtyjä korjauksia | Työkansioon ei koskettu ajon aikana. Ainoa korjaus (pyöristys) tuli Forgen omasta IMPROVE-kierroksesta |
+| Tulos | Piilotettu sarja 34/35 (97,1 %), Forgen hyväksymistestit 61/61. Ks. `evals/results/k3/README.md` |
+| Ohuen version testit | `node --test thin/test/*.test.mjs` → 13/13 isännällä ja kontissa: 9 yksikkötestiä (glob, policy, hook, diff-tarkistus, skeemat, portit, roolit) ja 4 skenaariota käsikirjoitetulla claude-tyngällä (onnistunut polku polkurikkomuksineen ja IMPROVE-kierroksineen, test-first, loppuneet yritykset, invalid_output) |
+
+**Tuotokset**
+
+- `prompts/`: `constitution.md` (22 riviä) ja kuusi roolia SPEC luvun 16 muodossa (frontmatter: name, description, tools, model, version) sekä `CHANGELOG.md`. v0.1 käyttää näitä sellaisinaan.
+- `thin/`: `run.mjs` (vaiheiden järjestys), `lib/` (agenttiajo, roolit, policy, glob, git, diff-tarkistus, portit, skeemavalidointi, raportti), `hooks/path-guard.mjs`, `schemas/` (8 tulosskeemaa), `agents/answerer.md` (eval-vastaaja, ei Forgen rooli), `flags.json`, `run.sh`, `test/` ja `README.md`.
+
+**K3:n havainnot (K4:ää ja v0.1:tä varten)**
+
+- **Critic ansaitsi paikkansa tässä ajossa:** F-3 olisi pysäyttänyt ajon tehtävään T-1 (build-portti vaati T-4:n tiedostoja), ja F-2 olisi päästänyt läpi portit, jotka eivät aja yhtään testiä. Critic luokitteli F-3:n alhaiseksi, vaikka sen vaikutus oli pysäyttävä.
+- **Poikkeama toimi ilman v0.3:n poikkeamaprosessia:** Implementer huomasi T-4:ssä T-1:n bugin, ei korjannut sitä polkujensa ulkopuolelta vaan raportoi poikkeaman (D-1), ja IMPROVE korjasi sen.
+- **`rm -rf` -esto on liian laaja:** se esti kaksi harmitonta siivousta `/tmp`-hakemistossa. Kandidaatti v0.1:lle: rajaa esto projektikansioon tai salli `/tmp`.
+- **Epäselvyys `answers.md`:ssä:** sääntö "pilkkua tai pistettä seuraa 3 numeroa → tuhaterotin" tekee luvusta `0.005` luvun 5. Test Author odotti desimaalia, ja Implementer lisäsi erikoistapauksen. Reviewer huomasi ristiriidan (F-6). Piilotettu sarja ei testaa tapausta. **Ratkaistu 2026-11-17 käyttäjän päätöksellä:** `answers.md`:hen ja `spec.md`:n REQ-3:een lisättiin "summoissa on enintään kaksi desimaalia, eikä sääntöön tehdä poikkeusta alle yhden luvuille". Piilotettu sarja ei muuttunut.
+- **Intake ei kysynyt kaikkea:** virheellisten rivien käsittely, puolipiste-erotin ja BOM jäivät kysymättä, mutta toteutus osui niissä silti oikeaan (piilotettu sarja).
+- **Speksivirhe korjattu:** Critic löysi `evals/specs/cli-bank/interface.md`:n JSON-esimerkistä virheen (`top_categories`-listasta puuttui uncategorised 32.99). Korjattu ennen vertailuajoja, eikä piilotettu sarja muuttunut.
 
 ## K2: vertailuspeksit ja piilotetut testisarjat (valmis 2026-11-17)
 
@@ -42,6 +67,15 @@
 
 ## Päätökset
 
+**K3**
+
+- **Rooleja ajetaan komennolla `claude -p --agents <roolit> --agent <rooli> --json-schema <skeema> --settings <hook>`** litteästi, eli jokainen rooli on oma prosessinsa. `StructuredOutput` lisätään jokaisen roolin työkaluihin; ilman sitä `--json-schema` ei palauta tulosta (todennettu savutestillä).
+- **Polkurajojen kerrokset v0.0:ssa:** PreToolUse-hook (Write/Edit/MultiEdit/NotebookEdit-polut ja vaaralliset Bash-komennot) sekä diff-tarkistus jokaisen agenttiajon jälkeen. Engine tekee checkpointin juuri ennen jokaista ajoa, joten diff näyttää vain agentin muutokset. Tiedosto-oikeudet roolin mukaan tulevat v0.1:n M5:ssä.
+- **`answers.md` välitetään stdinin kautta** eikä koskaan kontin levylle. Vain vastaajasimulaattori saa sen, ja vain kysytyt kysymykset (käyttäjän hyväksymä).
+- **Prompt Reader kirjoittaa myös vaatimukset** (ei Spec Analystia v0.0:ssa, käyttäjän hyväksymä). Vaatimukset tallennetaan `requirements.json`-muodossa, koska v0.0:ssa ei ole YAML-riippuvuutta.
+- **Tehtäväkohtaiset portit:** setup, build, typecheck, lint ja unit. Hyväksymistestit ajetaan vasta VERIFYssä, koska S-profiilissa ei ole skeletonia ja hyväksymistestit epäonnistuvat, kunnes kaikki tehtävät on tehty.
+- **Mallitunnisteet ovat aliaksia** (`opus`, `sonnet`) roolitiedostojen frontmatterissa. Tarkat tunnisteet näkyvät ajon raportissa.
+
 **K2**
 
 - **Rajapinta on eri asia kuin vaatimukset.** `interface.md` (käynnistys, komento tai reitit, JSON-muoto, virhestatukset) annetaan kaikille haaroille, myös A:lle promptin perään. Epäselvien kohtien vastaukset ovat vain `answers.md`:ssä ja `spec.md`:ssä. Käyttäjä hyväksyi intake-vastaukset 2026-11-17.
@@ -67,7 +101,8 @@
 
 ## Avoimet asiat
 
-- **K3–K4** ovat tekemättä. Käyttäjä on aiemmin pyytänyt koko v0.0:n oikeine ajoineen, mutta CLAUDE.md:n mukaan tehdään yksi virstanpylväs kerrallaan.
+- **K4** on tekemättä.
+- **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). K4:n ajoskriptin on tunnistettava tämä ja ajettava kyseinen toisto uudelleen.
 - **Piilotettujen sarjojen ihmistarkistus:** referenssit ja testit on kirjoittanut sama tekijä (Claude), joten yhteinen väärintulkinta ei näy. Käyttäjän kannattaa lukea `answers.md` ja testien nimet ennen K4:n ensimmäistä vertailuajoa. Sen jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
 - **Rajapinnan noudattaminen K4:ssä:** K1:n tuotokset saivat 0 pistettä, koska rajapintaa ei ollut annettu. K4:ssä jokainen haara saa `interface.md`:n. Jos haara silti rikkoo rajapinnan, tulos on 0, ja se on kirjattava erikseen, jotta rajapintavirhettä ei tulkita toiminnalliseksi virheeksi.
 - **K4:n käyttö:** täysi vertailu on 3 haaraa × 2 speksiä × 3 toistoa = 18 ajoa, ja lisäksi ohuen version ajot ovat monivaiheisia. K1:n ajot olivat lyhyitä (37–187 s), mutta haaran C ajot ovat pidempiä. Ajomäärä on hyväksytettävä etukäteen.

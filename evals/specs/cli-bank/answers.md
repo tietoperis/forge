@@ -5,7 +5,7 @@ Fixed answers to the questions a careful reader of the prompt should ask. When a
 ## Input format
 
 **Which number formats must the amount column accept?**
-Both `.` and `,` as the decimal separator; my bank exports use `,`. Thousands separators (`.`, `,`, space) may appear. The rule: if the last `.` or `,` in the number is followed by one or two digits, it is the decimal separator; every other `.`, `,` or space is a thousands separator. So `1234.56`, `1234,56`, `1,234.56`, `1.234,56` and `1 234,56` are all 1234.56, and `1,234` is 1234. A leading `-` means an expense. A currency symbol (`€`, `$`, `£`) next to the number is ignored.
+Both `.` and `,` as the decimal separator; my bank exports use `,`. Thousands separators (`.`, `,`, space) may appear. The rule: if the last `.` or `,` in the number is followed by one or two digits, it is the decimal separator; every other `.`, `,` or space is a thousands separator. So `1234.56`, `1234,56`, `1,234.56`, `1.234,56` and `1 234,56` are all 1234.56, and `1,234` is 1234. Amounts never have more than two decimals, so there is no exception for small numbers: `0,005` is not a valid amount in my data and you don't need to handle it specially. A leading `-` means an expense. A currency symbol (`€`, `$`, `£`) next to the number is ignored.
 
 **Comma or semicolon separated?**
 Either. Detect it from the header row: if the header contains `;` it is semicolon-separated, otherwise comma-separated. Fields may be quoted with `"`.

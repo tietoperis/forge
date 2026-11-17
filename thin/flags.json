@@ -1,0 +1,22 @@
+{
+  "mechanisms": {
+    "critic": true,
+    "testFirst": true,
+    "reviewer": true,
+    "sessionContinuity": true
+  },
+  "limits": {
+    "maxAgentRuns": 30,
+    "maxAttempts": 3,
+    "maxImproveRounds": 2,
+    "maxTurns": {
+      "prompt-reader": 30,
+      "answerer": 5,
+      "architect": 40,
+      "critic": 30,
+      "test-author": 60,
+      "implementer": 120,
+      "reviewer": 50
+    }
+  }
+}

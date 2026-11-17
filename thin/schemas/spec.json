@@ -1,0 +1,93 @@
+{
+  "type": "object",
+  "properties": {
+    "specMd": {
+      "type": "string"
+    },
+    "sizeProfile": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "string",
+          "enum": [
+            "S",
+            "M",
+            "L"
+          ]
+        },
+        "rationale": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "size",
+        "rationale"
+      ]
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "functional",
+              "non_functional",
+              "constraint"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "must",
+              "should",
+              "could"
+            ]
+          },
+          "acceptance": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "answer",
+              "assumption"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "kind",
+          "priority",
+          "acceptance",
+          "source"
+        ]
+      },
+      "minItems": 1
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "specMd",
+    "sizeProfile",
+    "requirements",
+    "assumptions"
+  ]
+}

@@ -11,7 +11,7 @@ Forge on henkilökohtainen, autonominen ohjelmistokehityksen harness, joka raken
 ## Nykyinen virstanpylväs
 
 Versio: v0.0 (havainnot ja ohut versio, ei Engineä)
-Virstanpylväs: K2 (ks. SPEC luku 18, taulukko "v0.0:n virstanpylväät")
+Virstanpylväs: K3 (ks. SPEC luku 18, taulukko "v0.0:n virstanpylväät")
 
 Toteuta vain nykyinen virstanpylväs. Älä rakenna myöhempien virstanpylväiden ominaisuuksia "valmiiksi". Rajapinnat saavat kuitenkin varautua niihin siten kuin määrittely kuvaa.
 
@@ -60,6 +60,10 @@ v0.0 ei sisällä TypeScript-monorepoa eikä Engineä. Sen tuotokset ovat:
 - Testit: Vitest. Testit sijaitsevat paketin `test/`-hakemistossa tai `tests/scenarios/`-hakemistossa.
 - Koodi, tunnisteet ja kommentit englanniksi. Dokumentaatio ja raportit suomeksi.
 
+## Git
+
+- Älä lisää commit-viesteihin `Co-Authored-By`-rivejä tai muita tekijämerkintöjä.
+
 ## Älä
 
 - Älä lisää riippuvuuksia, joita määrittely ei mainitse, kysymättä.
@@ -78,6 +82,8 @@ v0.0 (vaativat Dockerin):
 - `evals/k1/run.sh P<n> [--answer "…"]`: K1-prompti tavallisella Claude Codella kontissa
 - `evals/hidden/score.sh <cli-bank|library-api> <toteutus> <tulos.json>`: piilotettu testisarja
 - `node evals/hidden/validate.mjs <cli-bank|library-api>`: testisarjan validointi (referenssi ja rikotut versiot)
+- `thin/run.sh --prompt <p.md> --work <dir> [--attach <f>] [--answers <a.md>]`: ohut versio kontissa (eval-tila `--answers`-lipulla)
+- `node --test thin/test/*.test.mjs`: ohuen version testit ilman mallikutsuja
 
 v0.1:stä alkaen:
 

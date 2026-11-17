@@ -43,7 +43,8 @@ Written to standard output as a single JSON object:
       "spending": "1287.19",
       "top_categories": [
         {"category": "Housing", "amount": "1200.00"},
-        {"category": "Groceries", "amount": "54.20"}
+        {"category": "Groceries", "amount": "54.20"},
+        {"category": "uncategorised", "amount": "32.99"}
       ]
     }
   ],
