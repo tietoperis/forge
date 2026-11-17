@@ -21,6 +21,7 @@ hidden/
 ```bash
 evals/hidden/score.sh cli-bank <toteutuksen-hakemisto> evals/results/<ajo>/cli-bank.json
 evals/hidden/score.sh library-api <toteutuksen-hakemisto> evals/results/<ajo>/library-api.json
+evals/hidden/score.sh task-flow <toteutuksen-hakemisto> evals/results/<ajo>/task-flow.json
 node evals/hidden/validate.mjs cli-bank        # referenssi + kaikki rikotut versiot
 ```
 

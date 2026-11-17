@@ -65,6 +65,44 @@
 - Testit eivät löytäneet yhtään vakavaa tarkistuksessa löytynyttä puutetta. Esimerkkejä: P1 desimaalipilkku → 100-kertainen summa; P2 rinnakkaiset kirjoitukset → 500; P6 olemassa olevaa salasanaa ei voi tallentaa, vaikka kattavuus on 100 %.
 - P6:n toista ristiriitaa (150 riviä vs. tuotantovalmis) ei mainittu.
 
+## Valmistelu K4:ää varten (2026-11-17)
+
+Arvion jälkeen tunnistettiin vinoumia, jotka vääristäisivät K4:n vertailua. Korjatut:
+
+| Asia | Korjaus | Näyttö |
+| --- | --- | --- |
+| Eval-tiedon vuoto roolipromptteihin | `prompt-reader` ja `critic` 0.0.2: speksikohtaiset esimerkit poistettu; Criticin vakavuusluokitus tarkennettu K3:n havainnon perusteella | `prompts/CHANGELOG.md` |
+| `rm -rf` -esto liian laaja | Sallittu vain, kun jokainen kohde on `/tmp`-hakemiston alla; seuraa `cd`-komentoja | `thin/test/units.test.mjs` ("dangerous commands") |
+| Ei linttiä `thin/`-koodille | `thin/lint.mjs`: syntaksi, käyttämättömät importit, välilyönnit; ajetaan myös testinä. Löysi yhden käyttämättömän importin | `node thin/lint.mjs` → lint ok |
+| Interaktiivista tilaa ei testattu | Skenaariotesti: kysymykset, specin korjauspyyntö, suunnitelman muutospyyntö ja `/approve`. Interaktiivinen polku toimii myös putkitetulla stdinillä (`FORGE_INTERACTIVE_STDIN=1`, vain testejä varten) | `thin/test/scenarios.test.mjs` ("interactive mode") |
+| Ei sääntöä vuodon estämiseksi jatkossa | CLAUDE.md:n eval-sääntöihin: promptimuutokset perustellaan virhelokilla tai eval-tuloksilla, ei piilotettujen sarjojen sisällöllä; sama sessio ei sekä lue piilotettuja sarjoja että muokkaa promptteja | CLAUDE.md |
+
+Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → lint ok.
+
+**Rajoitus:** vuotokatselmuksen teki sama sessio, joka kirjoitti piilotetut sarjat (uuden säännön vastaisesti, koska korjattava vuoto syntyi juuri tässä sessiossa). Siksi käyttäjän tai toisen session kannattaa tarkistaa muutos (kohta 5 alla).
+
+**Käyttäjän päätökset ja tehtävät ennen K4:ää**
+
+1. **Holdout-speksi (päätös ja työ).** Kolmas speksi, jota promptien kirjoittaja ei ole nähnyt. Käyttäjä kirjoittaa `prompt.md`:n ja `answers.md`:n (tuotepäätökset). Uusi Claude Code -sessio kirjoittaa `interface.md`:n, `spec.md`:n, piilotetun sarjan, referenssin ja rikotut versiot K2:n työkaluilla, eikä lue `prompts/`- tai `thin/`-hakemistoa eikä muokkaa niitä.
+   **Tehty 2026-11-17: `task-flow`** (TaskFlow-verkkosovellus, kokoprofiili L). Sessio ei lukenut eikä muokannut `prompts/`- tai `thin/`-hakemistoa.
+   - **Speksi:** `evals/specs/task-flow/interface.md` ja `spec.md` (REQ-1–REQ-29).
+   - **Piilotettu sarja:** `evals/hidden/task-flow/`, 39 testiä REQ-1–REQ-23:lle. Lisäksi `reference/`, jossa on `node:sqlite` ja yksinkertainen HTML-käyttöliittymä, ja 26 rikottua versiota.
+   - **Pisteytys:** `score.mjs` asentaa task-flow'n samoin kuin library-apin.
+   - **Näyttö:**
+     - `node evals/hidden/validate.mjs task-flow` → VALID, referenssi 39/39 ja 26/26 rikottua versiota kaatui.
+     - Referenssi kontissa vielä 3 × 39/39.
+     - Korjauksia ei tarvittu (`evals/hidden/task-flow/VALIDATION.md`).
+   - **Käyttäjän hyväksymät linjaukset:**
+     - Vain API ja HTML-savutesti, eli UI-vaatimuksia (REQ-25–REQ-27) ei pisteytetä.
+     - Aikavyöhyke testataan TZ-tempulla ilman kellon ohjausta, joten UTC-päivän käyttö jää yleensä huomaamatta.
+     - Due-suodatin kiinnitetään `dueFrom`/`dueTo`-parametreiksi, ja olematon projekti on 404.
+   - **Tulkinta:** rajapinnan kiinnitys on mittaussopimus eikä intake-vastaus. Siksi `interface.md` ohittaa `answers.md`:n lauseen, jonka mukaan API:n muoto on toteuttajan päätös. Tuotekäytös (trimmaus, aikavyöhyke, oletukset ym.) on vain `answers.md`:ssä ja `spec.md`:ssä.
+2. **Mallipariteetti (päätös).** K1:ssä haara A ajettiin Sonnetilla, ja C käyttää Opusta neljässä roolissa. Suositus: A ja B ajetaan `--model opus` -lipulla (paras tavallinen Claude Code), ja C ajetaan ennallaan.
+3. **Haaran B syöte (päätös).** Suositus: B saa saman toiston C-ajon intakessa tuottaman `spec.md`:n ja `interface.md`:n (SPECin "hyväksytty spec.md"). Silloin B vs. C mittaa vain orkestrointia. Vaihtoehto on nykyinen käsin kirjoitettu spec.md, joka on intaken laadun yläraja; se kirjataan silloin rajoitukseksi.
+4. **Piilotettujen sarjojen ihmistarkistus.** `evals/specs/*/answers.md` ja testien nimet (`grep '^test(' evals/hidden/*/tests/*.test.mjs`), noin 15 minuuttia.
+5. **Promptimuutoksen tarkistus.** `git diff` tiedostoille `prompts/roles/prompt-reader.md` ja `prompts/roles/critic.md`, noin 5 minuuttia.
+6. **K4 omaan sessioonsa.** Päivitä CLAUDE.md:n virstanpylvääksi K4. Ajomäärä: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa; C-ajo on noin 13 agenttiajoa ja 10–20 minuuttia, A- ja B-ajot 1–5 minuuttia. Ajot jaetaan usealle päivälle.
+
 ## Päätökset
 
 **K3**
@@ -105,6 +143,10 @@
 - **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). K4:n ajoskriptin on tunnistettava tämä ja ajettava kyseinen toisto uudelleen.
 - **Piilotettujen sarjojen ihmistarkistus:** referenssit ja testit on kirjoittanut sama tekijä (Claude), joten yhteinen väärintulkinta ei näy. Käyttäjän kannattaa lukea `answers.md` ja testien nimet ennen K4:n ensimmäistä vertailuajoa. Sen jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
 - **Rajapinnan noudattaminen K4:ssä:** K1:n tuotokset saivat 0 pistettä, koska rajapintaa ei ollut annettu. K4:ssä jokainen haara saa `interface.md`:n. Jos haara silti rikkoo rajapinnan, tulos on 0, ja se on kirjattava erikseen, jotta rajapintavirhettä ei tulkita toiminnalliseksi virheeksi.
-- **K4:n käyttö:** täysi vertailu on 3 haaraa × 2 speksiä × 3 toistoa = 18 ajoa, ja lisäksi ohuen version ajot ovat monivaiheisia. K1:n ajot olivat lyhyitä (37–187 s), mutta haaran C ajot ovat pidempiä. Ajomäärä on hyväksytettävä etukäteen.
+- **K4:n dokumentit päivitettävä ennen ajoja:**
+  - **Speksien määrä:** SPECin K4-rivi ja DoD puhuvat kahdesta speksistä, mutta task-flow on kolmas.
+  - **Haaran B syöte:** jos kohdan 3 suositus hyväksytään (B saa C:n intakessa syntyneen `spec.md`:n), muutos koskee SPEC luvun 14 haaramäärittelyä, `evals/specs/README.md`:tä ja K2-päätöstä "Haaran B syöte". Käsin kirjoitetut `spec.md`:t jäävät silloin REQ-luetteloiksi, joihin piilotettujen testien tunnisteet viittaavat.
+  - **Mallit:** kohdan 2 mallivalinnalla C:n Implementer (Sonnet) koodaa heikommalla mallilla kuin A ja B (Opus). C:n voitto on silloin konservatiivinen tulos, mutta C:n tappiota ei voi erottaa mallierosta.
+- **K4:n käyttö:** täysi vertailu on 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, ja lisäksi ohuen version ajot ovat monivaiheisia. K1:n ajot olivat lyhyitä (37–187 s), mutta haaran C ajot ovat pidempiä. Ajomäärä on hyväksytettävä etukäteen.
 - **SQLite bind-mountilla:** SQLite:n WAL-tila ei toimi macOS:n bind-mount-levyllä (`disk I/O error`). K2:n pisteytysskriptin on ajettava tietokantaa käyttävät toteutukset (esim. CRUD-API) kontin omalla levyllä.
 - **Mekanismikandidaatit** (toistuvat puutteet, failures.md:n yhteenveto) tulkitaan vasta K4:ssä `evals/mechanisms.md`:ssä.

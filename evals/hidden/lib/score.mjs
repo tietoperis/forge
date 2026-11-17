@@ -32,7 +32,7 @@ if (args.spec === "cli-bank") {
     env.PATH = `/home/node/venv/bin:${env.PATH}`;
   }
   if (existsSync(join(IMPL, "banksummary"))) sh("chmod +x banksummary");
-} else if (args.spec === "library-api") {
+} else if (args.spec === "library-api" || args.spec === "task-flow") {
   setup.push({ step: "npm install", ...sh("npm install --no-audit --no-fund") });
   const pkg = existsSync(join(IMPL, "package.json")) ? JSON.parse(readFileSync(join(IMPL, "package.json"), "utf8")) : {};
   if (pkg.scripts?.build) setup.push({ step: "npm run build", ...sh("npm run build") });
