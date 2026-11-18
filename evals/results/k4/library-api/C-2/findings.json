@@ -1,0 +1,72 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-1",
+      "REQ-28"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "The tsconfig.json in the plan has no `include`. Without one, `tsc --noEmit` type-checks every .ts file under the root, including the Test Author's files in `tests/acceptance/`. If those files have type errors, the typecheck gate fails. No implementer task can fix this, because `tests/acceptance/**` is outside every allowedPaths.",
+    "suggestion": "In T-1, set `\"include\": [\"src\", \"test\"]` in tsconfig.json so the typecheck gate covers only code the implementer owns.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "wont_fix",
+    "requirementIds": [
+      "REQ-3"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "The risks say the default `./library.db` is 'covered by the *.db entry in .gitignore', but no task creates .gitignore and no allowedPaths includes it. Running T-1's own check ('Without PORT the server listens on 3000', presumably also without DATABASE_PATH) creates `library.db` in the project root, which no task may write. The engine could see this as a write outside allowed paths, or the file could be checkpointed.",
+    "suggestion": "Add `.gitignore` (containing `*.db`, `node_modules/`) to T-1's allowedPaths and goal. Also tell implementers to always set DATABASE_PATH to a temp path when they start the server by hand.",
+    "criticId": "F-2",
+    "resolution": "Partly accepted. The repo already has a .gitignore with `*.db`, `*.db-wal`, `*.db-shm` and `node_modules/` (checked), so no task needs to create or edit it, and adding it to allowedPaths would only invite pointless changes. The other half is accepted: the conventions now require a temp DATABASE_PATH whenever the server is started by hand, and T-1's acceptance checks set one."
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-5"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "The plan sends `Content-Type: application/json; charset=utf-8`. REQ-5 and the attachment say `application/json`. An acceptance test that compares the header exactly would fail, and the charset parameter adds nothing.",
+    "suggestion": "Send exactly `application/json`. This meets both an exact-match check and a prefix check.",
+    "criticId": "F-3"
+  },
+  {
+    "id": "F-4",
+    "status": "open",
+    "requirementIds": [
+      "REQ-9"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "src/http.ts:11-13",
+    "description": "readJsonObject buffers the whole request body in memory with no size cap (`for await (const c of req) chunks.push(c)`). A client can send a very large body to any POST create endpoint and use up the server's memory.",
+    "suggestion": "Track the total byte length while reading. Once it passes a small limit (for example 1 MB), throw new HttpError(413, 'Body too large') and stop reading the body, or answer 400 if only the 400/404/409 status codes should be used.",
+    "target": "code"
+  },
+  {
+    "id": "F-5",
+    "status": "open",
+    "requirementIds": [
+      "REQ-2",
+      "REQ-3"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "src/server.ts:3-5",
+    "description": "Bad configuration crashes the server with a raw stack trace. `PORT=abc node src/server.ts` printed `RangeError [ERR_SOCKET_BAD_PORT]: ... Received type number (NaN)`. `DATABASE_PATH=/nonexistent/x.db` printed `Error: unable to open database file` followed by a stack trace. Neither says which environment variable is wrong.",
+    "suggestion": "In server.ts, check that PORT matches /^\\d+$/ and is at most 65535. Wrap createApp in a try/catch. On failure, print a one-line message that names the variable (for example `invalid PORT: abc` or `cannot open DATABASE_PATH /nonexistent/x.db: ...`) and call process.exit(1).",
+    "target": "code"
+  }
+]

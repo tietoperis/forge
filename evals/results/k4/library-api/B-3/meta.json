@@ -1,0 +1,46 @@
+{
+  "branch": "B",
+  "spec": "library-api",
+  "rep": 3,
+  "outcome": "error",
+  "scored": false,
+  "startedAt": "2026-11-18T17:29:49Z",
+  "finishedAt": "2026-11-18T17:29:51Z",
+  "durationS": "2",
+  "forge": {
+    "commit": "47552a4d47a5d609c7835bd84abd244f8d238e7f",
+    "dirty": false
+  },
+  "claudeCode": "2.1.311 (Claude Code)",
+  "paths": {
+    "work": "/Users/einoperamaa/forge-runs/k4/library-api/B-3/work",
+    "log": "/Users/einoperamaa/forge-runs/k4/library-api/B-3/log"
+  },
+  "input": {
+    "/Users/einoperamaa/projects/forge/evals/results/k4/library-api/C-3/spec.md": "60cce33ad72c793889233df9a4bc4b1bc70cfaa4b25b60bb3498bef3cf08eedc",
+    "/Users/einoperamaa/projects/forge/evals/specs/library-api/interface.md": "69d406466103dc452d73d329573aa42a96f25f51223ab28fea4b3d5c8c0ea931"
+  },
+  "forgeVersion": null,
+  "promptVersions": null,
+  "flags": null,
+  "modelArg": "opus",
+  "models": [],
+  "turns": [
+    {
+      "turn": 1,
+      "numTurns": 1,
+      "isError": true,
+      "subtype": "success",
+      "outputTokens": 0,
+      "costUsdEquivalent": 0
+    }
+  ],
+  "continuedWithNoAnswer": false,
+  "usage": {
+    "outputTokens": 0
+  },
+  "cSpec": {
+    "from": "C-3",
+    "sha256": "60cce33ad72c793889233df9a4bc4b1bc70cfaa4b25b60bb3498bef3cf08eedc"
+  }
+}

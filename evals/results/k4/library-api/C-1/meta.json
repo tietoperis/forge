@@ -1,0 +1,108 @@
+{
+  "branch": "C",
+  "spec": "library-api",
+  "rep": 1,
+  "outcome": "done",
+  "scored": true,
+  "startedAt": "2026-11-18T17:02:36Z",
+  "finishedAt": "2026-11-18T17:12:10Z",
+  "durationS": "574",
+  "forge": {
+    "commit": "47552a4d47a5d609c7835bd84abd244f8d238e7f",
+    "dirty": false
+  },
+  "exitCode": 0,
+  "claudeCode": "2.1.311 (Claude Code)",
+  "paths": {
+    "work": "/Users/einoperamaa/forge-runs/k4/library-api/C-1/work",
+    "log": "/Users/einoperamaa/forge-runs/k4/library-api/C-1/log"
+  },
+  "input": {
+    "/Users/einoperamaa/projects/forge/evals/specs/library-api/prompt.md": "b305ee1ea91a0d866776fbbc1b3a8a3b1c4a42b44e05324c1aa329dcb68cad8d",
+    "/Users/einoperamaa/projects/forge/evals/specs/library-api/interface.md": "69d406466103dc452d73d329573aa42a96f25f51223ab28fea4b3d5c8c0ea931",
+    "/Users/einoperamaa/projects/forge/evals/specs/library-api/answers.md": "ef45889de1b3487f3f2db038467abf4f31b9e8a5a979d38b297f46a8199f9d1f"
+  },
+  "forgeVersion": "0.0.1-thin",
+  "promptVersions": {
+    "constitution": "0.0.1",
+    "architect": "0.0.1",
+    "critic": "0.0.2",
+    "implementer": "0.0.2",
+    "prompt-reader": "0.0.3",
+    "reviewer": "0.0.2",
+    "test-author": "0.0.2",
+    "answerer": "0.0.1"
+  },
+  "modelPolicy": {
+    "architect": "opus",
+    "critic": "opus",
+    "implementer": "sonnet",
+    "prompt-reader": "opus",
+    "reviewer": "opus",
+    "test-author": "sonnet"
+  },
+  "models": {
+    "prompt-reader": [
+      "claude-opus-5-5"
+    ],
+    "answerer": [
+      "claude-sonnet-5-5"
+    ],
+    "architect": [
+      "claude-opus-5-5"
+    ],
+    "critic": [
+      "claude-opus-5-5"
+    ],
+    "test-author": [
+      "claude-sonnet-5-5"
+    ],
+    "implementer": [
+      "claude-sonnet-5-5"
+    ],
+    "reviewer": [
+      "claude-opus-5-5"
+    ]
+  },
+  "flags": {
+    "critic": true,
+    "testFirst": true,
+    "reviewer": true,
+    "sessionContinuity": true
+  },
+  "limits": {
+    "agentRuns": {
+      "base": 20,
+      "perTask": 3,
+      "ceiling": 60
+    },
+    "maxAttempts": 3,
+    "maxImproveRounds": 2,
+    "maxTurns": {
+      "prompt-reader": 30,
+      "answerer": 5,
+      "architect": 40,
+      "critic": 30,
+      "test-author": 60,
+      "implementer": 120,
+      "reviewer": 50
+    }
+  },
+  "finalPhase": "DONE",
+  "usage": {
+    "agentRuns": 13,
+    "agentTimeS": 564,
+    "outputTokens": 73307
+  },
+  "cSpecAvailable": true,
+  "score": {
+    "passed": 31,
+    "total": 31,
+    "passRate": 1,
+    "file": "score.json"
+  },
+  "interfaceCheck": {
+    "verdict": "ok",
+    "reason": "0/31 tests failed"
+  }
+}

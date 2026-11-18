@@ -1,0 +1,71 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-25"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "The plan does not say which files `tsconfig.json` includes. If it covers the whole project (the default), `npm run typecheck` also checks `tests/acceptance/**`. Those files belong to the Test Author, and no implementer task may edit them. A type error in them (an untyped child-process helper, implicit any under `strict`) would make the typecheck gate fail, and the implementer could not fix it.",
+    "suggestion": "In T-1, pin `tsconfig.json` to `\"include\": [\"src/**/*.ts\", \"tests/unit/**/*.ts\"]`. Alternatively, state that acceptance tests must pass `tsc` and give `tests/acceptance` its own tsconfig.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-2"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "T-1's acceptance check `DATABASE_PATH=/tmp/x/new.db npm start` assumes `/tmp/x` exists. REQ-2 only promises that the file is created inside an existing directory, and the plan's `openDatabase` does not create parent directories. On a fresh machine this check fails with SQLITE_CANTOPEN.",
+    "suggestion": "Change the check to use a fresh `mkdtemp` directory, or have `openDatabase` call `fs.mkdirSync(dirname(path), {recursive: true})`, which costs one line and does no harm.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-22",
+      "REQ-5",
+      "REQ-27"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "The router matches on 'method + path', but the plan never says to split `req.url` into pathname and query first. If it matches against the raw URL, `GET /loans?memberId=1` falls through to the 404 fallback, and every REQ-22 filter case fails.",
+    "suggestion": "In the T-1 http/app design, state that routing uses `new URL(req.url, 'http://x').pathname` and that the query comes from `searchParams`. Add a T-1 unit test such as `GET /health?x=1` → 200.",
+    "criticId": "F-3"
+  },
+  {
+    "id": "F-4",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-17",
+      "REQ-5"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "The plan only defines what happens for path ids above `Number.MAX_SAFE_INTEGER`. Body ids like `1e300` or `-1` pass `Number.isInteger` and go straight into a bound parameter. In `node:sqlite`, a huge double is bound as REAL. Behaviour then depends on the driver; an error here would become a 500 rather than a 404, which breaks the 400/404/409 contract.",
+    "suggestion": "In `loans.ts`, treat body ids that are integers but not in the range 1..MAX_SAFE_INTEGER as 'not found' (404), the same way path ids are handled. Add one unit test, for example `bookId: -1` → 404 and `bookId: 1e300` → 404.",
+    "criticId": "F-4"
+  },
+  {
+    "id": "F-5",
+    "status": "open",
+    "requirementIds": [
+      "REQ-4"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "src/http.ts:12",
+    "description": "readJsonObject reads the whole request body into memory with no size cap. One client can send a very large body to POST /books, /members or /loans and use up memory. No requirement asks for a limit, so this is robustness only.",
+    "suggestion": "Keep a running byte count while reading chunks. Past a fixed limit (e.g. 1 MiB), throw HttpError(400, 'body too large') or 413, and call req.destroy() once the response is sent.",
+    "target": "code"
+  }
+]

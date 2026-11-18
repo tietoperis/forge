@@ -1,0 +1,88 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "gap",
+      "impact": "architecture",
+      "question": "What happens on DELETE /books/{id} or DELETE /members/{id} when the book or member has loans? (a) 409 if there is an active loan, but allowed if all loans are returned, keeping the loan history; (b) 409 if there is any loan at all, past or present; (c) always allowed, cascading to the loans.",
+      "suggestedAnswer": "(a) Return 409 while an active (unreturned) loan exists. Otherwise delete the record and keep past loans, which still show the original bookId/memberId and stay readable via GET /loans.",
+      "rationale": "The contract allows 204 and 409 but does not say when each applies. The choice decides the foreign-key and history design and what clients see after a delete."
+    },
+    {
+      "id": "Q2",
+      "category": "gap",
+      "impact": "scope",
+      "question": "Must member emails be unique? If yes, is the comparison case-insensitive, and is a duplicate a 409?",
+      "suggestedAnswer": "Yes. Emails are unique, compared case-insensitively after trimming. POST /members with an email that already exists returns 409.",
+      "rationale": "This decides whether a valid-looking request is accepted or rejected. Nothing in the prompt or contract says."
+    },
+    {
+      "id": "Q3",
+      "category": "ambiguity",
+      "impact": "scope",
+      "question": "How strictly should ISBN be validated, and may several books share an ISBN (several copies of the same title)?",
+      "suggestedAnswer": "isbn is optional. If given, it must be a valid ISBN-10 or ISBN-13: hyphens and spaces are allowed and the checksum is verified. Otherwise the request gets 400. Duplicate ISBNs are allowed, because each book record is one physical copy, which matches 'a book can only be on loan to one member'.",
+      "rationale": "Checking the checksum or not, and allowing duplicates or not, changes which inputs get accepted. 'Book' could mean a title or a physical copy."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What counts as valid text input for title, author, name and email?",
+      "suggestedAnswer": "The value must be a JSON string. It is trimmed, and must be non-empty after trimming and at most 200 characters. Email must match a simple local@domain.tld pattern. Wrong types, missing fields or malformed JSON return 400. Unknown extra fields are ignored. Stored values are the trimmed versions.",
+      "rationale": "The prompt asks for 'input validation' without rules. These rules decide accept/reject for many inputs."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How should GET /loans handle query parameters other than the documented ones: active=false or other values, a memberId that doesn't exist or isn't a valid id?",
+      "suggestedAnswer": "active=true returns only unreturned loans. active=false returns only returned loans. Any other active value returns 400. A badly formed memberId returns 400. A well-formed memberId with no matching member returns 200 with an empty array. The two filters can be combined.",
+      "rationale": "The contract only defines active=true. The 404 rule covers path and body only, so the behaviour for query parameters is open and visible to clients."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "Option (a). Deleting a book or member with an unreturned loan is a 409. If all their loans have been returned, deletion is allowed (204) and the loan records stay; GET /loans/{id} still returns them.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Yes, emails are unique, compared case-insensitively. A duplicate is a 409.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "isbn is optional. If given, it must be a valid ISBN-10 or ISBN-13 including the check digit, with optional hyphens or spaces. Several books may share an ISBN, since they are copies of the same title.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "title and author must be non-empty after trimming spaces. Member name must be non-empty, and email must look like an email address. Wrong types (e.g. \"title\": 5) are a 400 and must not be converted. Unknown extra fields are ignored. Invalid JSON is a 400. The file doesn't state a 200-character maximum.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "Use your best judgement and state the assumption.",
+      "source": "judgement"
+    }
+  ],
+  "assumptions": [
+    "No authentication or authorization; the API is open.",
+    "Ids are positive integers assigned by SQLite and returned as JSON numbers. A path id that is not a positive integer returns 404, because no such resource can exist.",
+    "loanedAt and returnedAt are set by the server clock in UTC (ISO 8601). Clients cannot supply dates.",
+    "POST /loans: 400 for an invalid body, 404 if the book or member doesn't exist, 409 if the book is already on an active loan or the member already has 3 active loans. Validation is checked first, then existence, then conflicts.",
+    "The 3-book limit counts only active (unreturned) loans.",
+    "POST /loans/{id}/return on a loan that is already returned returns 409 and leaves returnedAt unchanged.",
+    "Borrowing and returning run in database transactions, so concurrent requests cannot break the limit or the one-loan-per-book rule.",
+    "No due dates, overdue tracking, fines, reservations, pagination or update (PUT/PATCH) endpoints.",
+    "Lists are ordered by id ascending.",
+    "Each response is a plain JSON object or array, with no envelope. Errors look like {\"error\": \"message\"}.",
+    "Automated tests use an npm test script with a temporary SQLite database. The README covers install, build, start, test and environment variables."
+  ],
+  "sizeProfile": {
+    "size": "M",
+    "rationale": "One service with a public HTTP interface (three resources plus loan rules) backed by SQLite, but no UI, so it fits M rather than L."
+  }
+}

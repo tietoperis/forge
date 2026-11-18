@@ -1,0 +1,40 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "conventions.md says `dist/` is gitignored, but the existing .gitignore does not list `dist/`, and no task's allowedPaths includes `.gitignore`. Build output will end up in the engine's checkpoints, and the documented convention is false.",
+    "suggestion": "Add `.gitignore` to T-1's allowedPaths and have T-1 append `dist/` to it, or drop the claim from conventions.md.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-30"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "T-4 must confirm that `npm test` passes from a clean install, but its allowedPaths contains only README.md. If that run fails (for example, an interaction between the unit and acceptance tests), T-4 cannot fix it and can only report it.",
+    "suggestion": "Either restate T-4's verification as report-only, so that failures go back to the owning task, or give T-4 `src/**`, `test/unit/**` and `package.json` for small fixes.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-17",
+      "REQ-25"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "The UNIQUE constraint on email_key and the partial unique index are described as safeguards, but the plan never maps a SQLite constraint violation to an HTTP status. If either safeguard fires (for example, with a second process on the same database file), the top-level catch returns 500, not the 409 the requirements expect.",
+    "suggestion": "In the top-level error mapping, or around the insert, translate SQLITE_CONSTRAINT_UNIQUE errors on members.email_key and loans_one_active_per_book into HttpError(409).",
+    "criticId": "F-3"
+  }
+]
