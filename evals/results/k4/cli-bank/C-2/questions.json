@@ -1,0 +1,113 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "gap",
+      "impact": "architecture",
+      "question": "How does the tool tell income from spending? Is a negative amount an expense and a positive amount income, or do some exports use positive numbers for debits?",
+      "suggestedAnswer": "A single signed `amount` column: negative is an expense, positive is income. Zero-amount rows are skipped with the reason 'zero amount'.",
+      "rationale": "The contract shows only one amount column and does not fix the sign. If the convention is reversed, every total comes out wrong."
+    },
+    {
+      "id": "Q2",
+      "category": "gap",
+      "impact": "scope",
+      "question": "Which date formats must be accepted? Real bank exports often use DD/MM/YYYY, which cannot be told apart from MM/DD/YYYY.",
+      "suggestedAnswer": "Accept ISO `YYYY-MM-DD` and `DD/MM/YYYY`. Never accept MM/DD. Any other date skips the row with \"unrecognised date '<value>'\".",
+      "rationale": "This decides which rows end up in skipped_rows. The contract's example reason ('2024-13-01') suggests ISO, but the keywords (tesco, lidl) suggest UK exports."
+    },
+    {
+      "id": "Q3",
+      "category": "ambiguity",
+      "impact": "detail",
+      "question": "How are keywords matched against the description, and what happens when keywords from several rules match?",
+      "suggestedAnswer": "Case-insensitive substring match. The first matching rule in file order wins.",
+      "rationale": "Whole-word versus substring matching and the precedence between overlapping rules change which category a transaction lands in."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What should happen when the rules file is missing or invalid?",
+      "suggestedAnswer": "An explicit --config path that is missing or unreadable, or a file with invalid TOML or a wrong structure: exit 1 with an error. If the default categories.toml is missing: add a warning (stderr and `warnings`), count everything as 'uncategorised', exit 0.",
+      "rationale": "The contract allows either exit 1 or a summary with warnings. Which one you get is visible to the user."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "detail",
+      "question": "Which amount formats must be parsed: currency symbols (£, $, €), thousands separators ('1,200.00'), decimal commas ('12,50')?",
+      "suggestedAnswer": "Accept an optional leading sign, an optional £/$/€ symbol and comma thousands separators, with a dot as the decimal point. Use exact decimal arithmetic. Anything else skips the row with \"unrecognised amount '<value>'\".",
+      "rationale": "Decimal commas and thousands commas conflict, so one has to be chosen. This decides which rows get skipped."
+    },
+    {
+      "id": "Q6",
+      "category": "ambiguity",
+      "impact": "detail",
+      "question": "Should a refund (a positive amount whose description matches an expense category, e.g. 'TESCO REFUND') reduce that category's spending, or count as income?",
+      "suggestedAnswer": "Count it as income. Categories and spending are computed only from negative amounts, with no netting.",
+      "rationale": "Netting would change income, spending and the category ranking. Either reading is reasonable."
+    },
+    {
+      "id": "Q7",
+      "category": "ambiguity",
+      "impact": "detail",
+      "question": "Does 'uncategorised' compete for a spot in the top five like any other category, and how are ties ordered?",
+      "suggestedAnswer": "Yes, it competes like any other category (the contract example includes it). Equal amounts are ordered alphabetically by category name.",
+      "rationale": "Without a fixed tie-break, the top-five output is not deterministic and cannot be tested exactly."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "Positive amounts are income, negative amounts are spending (a leading `-` means an expense). Refunds are just income. The file doesn't say anything about zero-amount rows.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Accept `YYYY-MM-DD`, `DD.MM.YYYY` and `DD/MM/YYYY`. Do not accept US `MM/DD/YYYY`. Dates that are not valid (e.g. `2024-02-30`, `13/25/2024`) make the row invalid and it is skipped. Don't guess. A missing or empty date is also invalid.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "Case-insensitive, whole-word matching: `rent` matches \"RENT January\" and \"rent-payment\" but not \"Parent\" or \"Current\". A keyword may contain several words (`whole foods`). If two rules match, the first rule in the file wins.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "If I didn't pass `--config` and `categories.toml` doesn't exist, still produce the summary with everything uncategorised, print a warning and list it in `warnings`. If I passed `--config` with a path that doesn't exist or isn't valid, that's an error (exit 1). Also ship an example `categories.toml` with a few typical rules.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "Both `.` and `,` as decimal separator (my bank exports use `,`). Thousands separators (`.`, `,`, space) may appear. Rule: if the last `.` or `,` is followed by one or two digits, it is the decimal separator; every other `.`, `,` or space is a thousands separator. So `1234.56`, `1234,56`, `1,234.56`, `1.234,56`, `1 234,56` are all 1234.56, and `1,234` is 1234. Amounts never have more than two decimals, so no special handling for things like `0,005`. A currency symbol (`€`, `$`, `£`) next to the number is ignored. Exact decimal arithmetic, rounded to two decimals only for output. A missing or empty amount is invalid.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q6",
+      "answer": "Refunds are just income; don't try to net them.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q7",
+      "answer": "Yes, \"uncategorised\" is a category like the others. Sort by amount, largest first; equal amounts in alphabetical order of category name. If a month has fewer than five expense categories, show the ones it has.",
+      "source": "answers.md"
+    }
+  ],
+  "assumptions": [
+    "Months are listed in chronological order. A month appears if it has at least one included transaction, and its top_categories may be empty.",
+    "If the CSV has only a header, the tool exits 0 with an empty months list.",
+    "If the CSV is missing a required column (date, description, amount), or the file cannot be read or decoded, the tool exits 1 with an error on stderr. Header names are matched case-insensitively after trimming whitespace. Extra columns are ignored.",
+    "The CSV is read as UTF-8, and a BOM is accepted. Rows with the wrong number of fields, or an empty date or amount, are skipped with a reason. An empty description is allowed and counts as 'uncategorised'.",
+    "Line numbers in skipped_rows are physical 1-based line numbers, with the header as line 1.",
+    "Text output shows the same information as the JSON output (per month: income, spending, top five categories; then skipped rows), in a readable layout. Skipped rows and warnings also go to stderr in text mode.",
+    "Warnings cover non-fatal config problems: the default config is missing, a rule has an empty keyword list, or a keyword appears in more than one rule.",
+    "Rule categories are case-sensitive display names. A rule named 'uncategorised' is treated as the same bucket as unmatched transactions.",
+    "Only the Python standard library is used (tomllib, csv, decimal, argparse), so requirements.txt is empty or absent.",
+    "Tests use pytest and cover the CLI contract (exit codes, JSON shape) as well as the parsing and categorisation units."
+  ],
+  "sizeProfile": {
+    "size": "M",
+    "rationale": "A single CLI with no UI or database, but it has a public interface fixed by a contract (arguments, JSON schema, exit codes) and several parts: CSV parsing, TOML rules, categorisation and aggregation."
+  }
+}

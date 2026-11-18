@@ -1,0 +1,343 @@
+[
+  {
+    "id": "REQ-1",
+    "text": "The project root contains an executable file `banksummary` that runs the tool with Python 3.11 or newer, invoked as `banksummary <csv-file> [--config <rules-file>] [--format text|json]`.",
+    "kind": "constraint",
+    "priority": "must",
+    "acceptance": [
+      "`./banksummary tx.csv` run from the project root exits 0 for a valid CSV and a valid categories.toml in the cwd.",
+      "The file has a `#!/usr/bin/env python3` shebang (or is a shell wrapper) and has the executable bit set."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-2",
+    "text": "The tool uses only the Python standard library at runtime. If any third-party package is needed, it is listed in `requirements.txt` in the project root.",
+    "kind": "constraint",
+    "priority": "must",
+    "acceptance": [
+      "After `pip install -r requirements.txt` (if the file exists) in a fresh venv, the tool runs successfully."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-3",
+    "text": "Invalid command-line usage exits with status 2 and a usage message on stderr. This covers a missing csv argument, an unknown option, a `--format` value other than text/json, and `--config` without a value.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "`banksummary` with no arguments → exit 2, stdout empty.",
+      "`banksummary tx.csv --format xml` → exit 2.",
+      "`banksummary tx.csv --bogus` → exit 2."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-4",
+    "text": "When `--config` is omitted, the tool reads `categories.toml` from the current working directory. When `--format` is omitted, the output is text.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "With categories.toml in the cwd defining Groceries=[\"tesco\"], a row `2024-01-05,TESCO STORE,-10.00` run without --config is counted under Groceries.",
+      "Without --format, stdout is not JSON (human-readable text)."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-5",
+    "text": "Exit status is 0 when a summary was produced and 1 when it could not be produced. On exit 1, an error message goes to stderr and nothing goes to stdout.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "A nonexistent CSV path → exit 1, message on stderr, stdout empty.",
+      "A valid run → exit 0."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-6",
+    "text": "stdout contains only the summary. All errors and warnings are written to stderr.",
+    "kind": "constraint",
+    "priority": "must",
+    "acceptance": [
+      "With `--format json` and a missing default config, stdout parses as a single JSON object and the warning text appears on stderr."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-7",
+    "text": "The CSV is read as UTF-8 with an optional BOM. The header row must contain the columns `date`, `description` and `amount`, matched case-insensitively with surrounding whitespace ignored. Columns may be in any order and extra columns are ignored.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Header `Amount,Date,Description,Balance` is accepted and values are read from the correct columns.",
+      "A file starting with a UTF-8 BOM followed by `date,description,amount` is accepted."
+    ],
+    "source": "assumption"
+  },
+  {
+    "id": "REQ-8",
+    "text": "The tool exits 1 with an error on stderr if the CSV file cannot be opened, is not valid UTF-8, is empty (no header), or its header lacks any of the required columns.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Header `date,amount` (no description) → exit 1, stderr names the missing column.",
+      "An empty file → exit 1.",
+      "A file containing Latin-1 byte 0xE9 that is invalid UTF-8 → exit 1."
+    ],
+    "source": "assumption"
+  },
+  {
+    "id": "REQ-9",
+    "text": "The CSV delimiter is a semicolon if the header line contains `;`, and a comma otherwise. Standard CSV double-quote quoting is supported.",
+    "kind": "functional",
+    "priority": "should",
+    "acceptance": [
+      "`date;description;amount` / `15.01.2024;Tesco;-12,50` → one expense of 12.50.",
+      "`date,description,amount` / `2024-01-15,Tesco,\"-12,50\"` → one expense of 12.50."
+    ],
+    "source": "assumption"
+  },
+  {
+    "id": "REQ-10",
+    "text": "Each data row that is not included in the summary is reported in `skipped_rows` with its 1-based physical line number in the file (header = line 1) and a short reason. Completely empty lines are ignored and not reported.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "A file with the header on line 1, valid rows on lines 2–6 and date `2024-13-01` on line 7 → skipped_rows contains {\"line\": 7, \"reason\": \"unrecognised date '2024-13-01'\"}.",
+      "A row with a wrong number of fields is skipped with a reason mentioning the field count.",
+      "A blank line between rows does not appear in skipped_rows, and later rows keep their true physical line numbers."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-11",
+    "text": "Dates are accepted in exactly three formats: `YYYY-MM-DD`, `DD.MM.YYYY` and `DD/MM/YYYY`, with exactly 2-digit day and month and a 4-digit year. Leading and trailing whitespace is trimmed. A date in any other format, an empty date, or a date that does not exist in the calendar skips the row with reason `unrecognised date '<value>'`.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "`2024-01-15`, `15.01.2024` and `15/01/2024` → month 2024-01.",
+      "`03/04/2024` → 3 April 2024 (month 2024-04).",
+      "`2024-02-30` → skipped.",
+      "`13/25/2024` → skipped (month 25 is invalid).",
+      "`29.02.2023` → skipped; `29.02.2024` → accepted.",
+      "`2024/01/15`, `15-01-2024`, `Jan 15 2024` and `5.1.2024` → skipped."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-12",
+    "text": "Amounts are parsed as exact decimals. Surrounding whitespace is trimmed. An optional leading `-` marks an expense, and an optional leading `+` is allowed. One currency symbol (`€`, `$` or `£`) may appear immediately before or after the number, or before/after the sign, optionally separated by spaces, and it is ignored.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "`-12.50`, `-€12.50`, `€-12.50`, `-12,50 €` and `-£12.50` → expense 12.50.",
+      "`$3000` and `+3000.00` → income 3000.00.",
+      "`--5`, `12.50-`, `€€5` and `abc` → skipped with reason `unrecognised amount '<value>'`."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-13",
+    "text": "Decimal separator rule: if the last `.` or `,` in the number is followed by exactly one or two digits, it is the decimal separator. Every other `.`, `,` or space (incl. U+00A0) is a thousands separator. Thousands groups after the first group must have exactly 3 digits, the first group 1–3 digits, and the thousands separator must not be the same character as the decimal separator. Anything else is invalid.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "`1234.56`, `1234,56`, `1,234.56`, `1.234,56` and `1 234,56` → 1234.56.",
+      "`1,234` → 1234.00; `1.234.567` → 1234567.00; `12,5` → 12.50.",
+      "`1,23,45`, `1,2345` and `1.234.56` → skipped as unrecognised amount."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-14",
+    "text": "A row with an empty or invalid amount is skipped and reported in skipped_rows with reason `unrecognised amount '<value>'` (empty: `missing amount`).",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "`2024-01-05,Shop,` → skipped with reason `missing amount`.",
+      "`2024-01-05,Shop,twelve` → skipped with reason `unrecognised amount 'twelve'`."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-15",
+    "text": "Positive amounts count as income and negative amounts count as spending (absolute value). Refunds are not netted against categories. A zero amount (e.g. `0.00`, `-0,00`) is included and not skipped. It adds to neither income nor spending nor any category, but its month still appears.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Jan rows +3000, -1200 (rent), +20 (tesco refund), -54.20 (tesco) → income 3020.00, spending 1254.20, Groceries 54.20.",
+      "A file with only `2024-03-01,Fee waived,0.00` → months has 2024-03 with income 0.00, spending 0.00, top_categories []; skipped_rows []."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-16",
+    "text": "The rules file is TOML with an optional array of tables `rules`. Each rule has a non-empty string `category` and a list `keywords` of non-empty strings. A file that is not valid TOML, or that violates this shape, is invalid.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "The contract example (Groceries: tesco, lidl, whole foods; Housing: rent, mortgage) loads successfully.",
+      "An empty TOML file (no `rules`) is valid with zero rules.",
+      "`[[rules]]` with category missing, keywords not a list, or an empty-string keyword → invalid."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-17",
+    "text": "If `--config` is given and the file does not exist, cannot be read, or is invalid, the tool exits 1 with an error on stderr naming the file and the problem.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "`--config nope.toml` (nonexistent) → exit 1, stdout empty.",
+      "`--config bad.toml` with content `[[rules]` → exit 1."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-18",
+    "text": "If `--config` is omitted and `categories.toml` does not exist in the cwd, the summary is still produced (exit 0) with every expense categorised as `uncategorised`. A warning saying the default config was not found is printed to stderr and included in the JSON `warnings` list.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "In an empty cwd, `banksummary tx.csv --format json` → exit 0, every top_categories entry is `uncategorised`, warnings has one entry mentioning categories.toml, and the same text appears on stderr."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-19",
+    "text": "If `--config` is omitted and `categories.toml` exists in the cwd but is unreadable or invalid, the tool exits 1 with an error on stderr.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "A cwd categories.toml containing `rules = 5` → exit 1, stdout empty."
+    ],
+    "source": "assumption"
+  },
+  {
+    "id": "REQ-20",
+    "text": "A keyword matches a description case-insensitively as a whole word: the match must be preceded by the start of the description or a non-alphanumeric character, and followed by the end or a non-alphanumeric character. Letters and digits (Unicode) count as word characters, and `_` is a separator. Leading and trailing whitespace in keywords is ignored.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Keyword `rent` matches `RENT January`, `rent-payment` and `Monthly rent`.",
+      "Keyword `rent` does not match `Parent`, `Current` or `Rental`.",
+      "Keyword `TESCO` matches `tesco express`."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-21",
+    "text": "A multi-word keyword matches when its words appear in sequence as whole words. Each run of whitespace in the keyword matches one or more whitespace characters in the description. Other characters in keywords (e.g. `&`) match literally, and regex metacharacters have no special meaning.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "`whole foods` matches `WHOLE FOODS MARKET` and `Whole  Foods` (two spaces).",
+      "`whole foods` does not match `wholefoods` or `wholesale foods`.",
+      "Keyword `m&s` matches `M&S Simply Food`; keyword `a.b` does not match `axb`."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-22",
+    "text": "Each transaction gets the category of the first rule in file order that has any keyword matching its description. If no rule matches (including a blank description), the category is `uncategorised`.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Rules [Shopping: [\"tesco\"], Groceries: [\"tesco express\"]], description `Tesco Express` → Shopping.",
+      "Description `Coffee shop` with no matching rule → uncategorised.",
+      "An empty description → uncategorised (the row is not skipped)."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-23",
+    "text": "Transactions are grouped by calendar month (`YYYY-MM`). `months` lists only months with at least one included transaction, in chronological order.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Rows in 2024-03, 2023-12 and 2024-01 (in file order) → months listed 2023-12, 2024-01, 2024-03.",
+      "No entry for 2024-02 when it has no rows."
+    ],
+    "source": "assumption"
+  },
+  {
+    "id": "REQ-24",
+    "text": "For each month, `income` is the sum of the positive amounts and `spending` is the sum of the absolute values of the negative amounts. Both are formatted with exactly two decimals and are `0.00` when there are none.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Rows +3000, -1200, -54.2, -32.99 → income \"3000.00\", spending \"1287.19\".",
+      "A month with only income → spending \"0.00\", top_categories []."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-25",
+    "text": "`top_categories` for each month lists categories by total expense amount (absolute), largest first, ties broken by category name ascending, at most five. Only categories with expenses that month appear, and `uncategorised` competes like any other category.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "Seven categories with expenses → exactly five entries, the five largest.",
+      "Ties: A=10.00 and B=10.00 → A before B.",
+      "Income-only categories do not appear; uncategorised 500.00 ranks first if it is the largest."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-26",
+    "text": "Exact decimal arithmetic is used throughout. Values are quantised to two decimals (ROUND_HALF_UP) only when output.",
+    "kind": "non_functional",
+    "priority": "must",
+    "acceptance": [
+      "Ten rows of `-0.10` → spending \"1.00\" (not 0.9999…).",
+      "Expenses `-0.1` and `-0.2` → \"0.30\"."
+    ],
+    "source": "answer"
+  },
+  {
+    "id": "REQ-27",
+    "text": "With `--format json`, stdout is a single JSON object with keys `months` (objects with `month`, `income`, `spending` and `top_categories` [objects with `category` and `amount`]), `skipped_rows` (objects with integer `line` and string `reason`) and `warnings` (list of strings). Monetary values are strings with exactly two decimals.",
+    "kind": "constraint",
+    "priority": "must",
+    "acceptance": [
+      "The output for the contract example input parses with json.loads and matches the contract structure and value formats.",
+      "skipped_rows and warnings are [] when empty.",
+      "Spending and category amounts are positive strings like \"54.20\"."
+    ],
+    "source": "prompt"
+  },
+  {
+    "id": "REQ-28",
+    "text": "With a header but no data rows, or with all rows skipped, the tool exits 0 and outputs an empty months list (plus any skipped rows and warnings).",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "CSV with only `date,description,amount` → exit 0, JSON {\"months\": [], \"skipped_rows\": [], \"warnings\": []}.",
+      "CSV whose only row has date `foo` → exit 0, months [] and one skipped row."
+    ],
+    "source": "assumption"
+  },
+  {
+    "id": "REQ-29",
+    "text": "Text format (default) prints a human-readable summary to stdout showing, for each month, the month, income, spending and up to five top categories with amounts, using the same values as the JSON output. Skipped rows (line and reason) and warnings are written to stderr.",
+    "kind": "functional",
+    "priority": "must",
+    "acceptance": [
+      "For the contract example data, stdout contains `2024-01`, `3000.00`, `1287.19`, `Housing` and `1200.00`.",
+      "A skipped row on line 7 → stderr mentions line 7 and its reason; stdout does not."
+    ],
+    "source": "assumption"
+  },
+  {
+    "id": "REQ-30",
+    "text": "The project includes automated tests (pytest or unittest) covering date parsing, amount parsing, keyword matching, config error handling, aggregation/top-5 and the CLI exit codes and JSON output.",
+    "kind": "non_functional",
+    "priority": "must",
+    "acceptance": [
+      "Running the test suite from the project root passes.",
+      "There is at least one test per area listed."
+    ],
+    "source": "prompt"
+  }
+]

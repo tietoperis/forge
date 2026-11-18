@@ -1,0 +1,35 @@
+{
+  "forgeVersion": "0.0.0-thin",
+  "promptVersions": {
+    "constitution": "0.0.1",
+    "architect": "0.0.1",
+    "critic": "0.0.2",
+    "implementer": "0.0.1",
+    "prompt-reader": "0.0.2",
+    "reviewer": "0.0.1",
+    "test-author": "0.0.1",
+    "answerer": "0.0.1"
+  },
+  "flags": {
+    "critic": true,
+    "testFirst": true,
+    "reviewer": true,
+    "sessionContinuity": true
+  },
+  "limits": {
+    "maxAgentRuns": 30,
+    "maxAttempts": 3,
+    "maxImproveRounds": 2,
+    "maxTurns": {
+      "prompt-reader": 30,
+      "answerer": 5,
+      "architect": 40,
+      "critic": 30,
+      "test-author": 60,
+      "implementer": 120,
+      "reviewer": 50
+    }
+  },
+  "mode": "eval",
+  "startedAt": "2026-11-18T12:38:14.350Z"
+}

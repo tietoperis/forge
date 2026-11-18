@@ -4,7 +4,7 @@
 
 - **Versio:** v0.0 (havainnot ja ohut versio, ei Engineä)
 - **Valmiit virstanpylväät:** K1, K2, K3
-- **Käynnissä:** K4 (kolmen haaran vertailu: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). Valmistelu on tehty, ja ajosuunnitelma on hyväksytty. Varsinaisia ajoja ei ole aloitettu: käyttäjä ajaa ne myöhemmin osissa (ks. `evals/k4/README.md`). K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
+- **Käynnissä:** K4 (kolmen haaran vertailu: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). Osa 1 (cli-bank, 9/27 ajoa) on ajettu 2026-11-18, ja osat 2–4 ovat ajamatta (ks. `evals/k4/README.md` ja `evals/results/k4/README.md`). K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
 
 ## K4: kolmen haaran vertailu (käynnissä)
 
@@ -19,14 +19,21 @@
 | `evals/specs/README.md` ja CLAUDE.md (K4, task-flow komentoihin, K4-komennot) | hyväksytty ja muutettu | |
 | Ajotyökalut | valmis | `evals/k4/run.sh`, `status.mjs`, `summarize.mjs`, `lib/`; `node --test evals/k4/test/*.test.mjs` → 10/10 (tynkä-docker, ei mallikutsuja); `--dry-run` kaikille haaroille oikeassa repossa |
 | Ajosuunnitelma | hyväksytty | `evals/k4/README.md`: järjestys, neljä osaa, kesto, keskeytykset |
-| 27 ajoa, pisteytys, yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | |
+| Osa 1: cli-bank, 9 ajoa | **valmis 2026-11-18** | `evals/results/k4/README.md`, `summary.md`: mediaani A 82,9 %, B 100 %, C 97,1 %. B vs. A +17,1 pp on tulos, C vs. B −2,9 pp ei ole tulos (vaihteluväli 11,4 pp). Rajapintavirheitä 0 |
+| Osat 2–4: library-api ja task-flow (18 ajoa), yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | |
+
+**Osan 1 havainnot (yksityiskohdat: `evals/results/k4/README.md`)**
+
+- **IMPROVE-umpikuja kaikissa kolmessa C-ajossa:** Test Authorin hyväksymistesteissä oli 1–3 virheellistä testiä. Implementer tunnisti ne, mutta VERIFY-virhe ohjautuu vain Implementerille, joten molemmat kierrokset kuluivat ilman muutoksia. Ajo päättyi tilaan `DONE_WITH_OPEN_ISSUES`, eikä Reviewer ajautunut kertaakaan. Tämä on korjauskandidaatti `thin/run.mjs`:ään omassa sessiossaan K4:n jälkeen. Prosessia ei muuteta kesken vertailun.
+- **Intake ei aina kysy kaikkea:** C-1 ei kysynyt CSV-erottimesta (sama kuin K3:ssa), ja oletus siirtyi B-1:n speksiin.
+- **Työkalukorjaus:** K4:n ajotyökalu ei tuntenut lopputiloja `DONE_WITH_OPEN_ISSUES` ja `AWAITING_USER`. Korjattu commitissa `5b68726`, ja C-1 pisteytettiin uudelleen ajamatta sitä uudestaan.
 
 **Ajotyökalujen päätökset**
 
 - **Yksi komento per solu.** `evals/k4/run.sh <haara> <speksi> <toisto>` ajaa yhden solun ja pisteyttää sen heti. Tulokset menevät kansioon `evals/results/k4/<speksi>/<haara>-<toisto>/`, työkansiot ja A:n ja B:n transkriptit kansioon `~/forge-runs/k4/` repon ulkopuolelle.
 - **B odottaa C:tä.** B ei käynnisty, ennen kuin saman toiston C on pisteytetty ja sen `spec.md` on tallessa. Jos C pysähtyy ennen speksiä, B jää estetyksi, ja asiasta päätetään erikseen.
 - **Kysymykseen päättyvä A- tai B-ajo** jatkuu kerran kiinteällä vastauksella. Sääntö on sama molemmille haaroille, ja jatko kirjataan.
-- **Valideja tuloksia** ovat `stopped` (C pysähtyi) ja `done`, ja ne pisteytetään. `paused_limit` ja `error` ajetaan alusta `--retry`-lipulla, jolloin edellinen yritys arkistoidaan.
+- **Valideja tuloksia** ovat `done`, `open_issues` (C valmis avoimin löydöksin) ja `stopped` (C pysähtyi), ja ne pisteytetään. `paused_limit` ja `error` ajetaan alusta `--retry`-lipulla, jolloin edellinen yritys arkistoidaan.
 - **Commitoimattomat muutokset estävät ajon.** `run.sh` kieltäytyy, jos `prompts/`-, `thin/`-, `evals/specs/`-, `evals/k4/`-, `evals/hidden/`- tai `evals/runner/`-hakemistossa on commitoimattomia muutoksia. Testit ohittavat tarkistuksen `K4_ALLOW_DIRTY=1`:llä.
 - **Rajapintatarkistus** on automaattinen esiluokittelu (`interface_error`, `suspect`, `ok`). `suspect` tarkistetaan käsin, ja päätös kirjataan `meta.json`:iin (`interfaceCheck.manual`).
 
@@ -163,7 +170,7 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
 
 ## Avoimet asiat
 
-- **K4:n ajot** ovat tekemättä: 27 ajoa, yhteenveto, `evals/mechanisms.md` ja päätös. Ohje on tiedostossa `evals/k4/README.md`, ja tilan näkee komennolla `node evals/k4/status.mjs`.
+- **K4:n ajot:** osa 1 (cli-bank) on valmis. Tekemättä ovat osat 2–4 (18 ajoa), yhteenveto, `evals/mechanisms.md` ja päätös. Ohje on tiedostossa `evals/k4/README.md`, ja tilan näkee komennolla `node evals/k4/status.mjs`.
 - **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). *Hoidettu ajoskriptissä:* `evals/k4/run.sh` tunnistaa tilanteen (exit 3), ja toisto ajetaan alusta `--retry`-lipulla. Lisäksi task-flow'n C-ajo saattaa osua 30 agenttiajon kattoon. Kattoa ei muuteta K4:n aikana.
 - **Piilotettujen sarjojen muutokset:** käyttäjä tarkisti sarjat 2026-11-17. Ensimmäisen K4-ajon jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
 - **Rajapinnan noudattaminen K4:ssä:** K1:n tuotokset saivat 0 pistettä, koska rajapintaa ei ollut annettu. K4:ssä jokainen haara saa `interface.md`:n. Jos haara silti rikkoo rajapinnan, tulos on 0, ja se on kirjattava erikseen, jotta rajapintavirhettä ei tulkita toiminnalliseksi virheeksi.
