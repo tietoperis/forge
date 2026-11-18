@@ -11,6 +11,7 @@ import { runGates } from "../lib/gates.mjs";
 import * as git from "../lib/git.mjs";
 import { checkPaths } from "../lib/diffcheck.mjs";
 import { loadRoles, parseFrontmatter } from "../lib/roles.mjs";
+import { agentRunBudget } from "../lib/budget.mjs";
 
 const THIN = join(import.meta.dirname, "..");
 const tmp = () => mkdtempSync(join(tmpdir(), "thin-"));
@@ -146,4 +147,15 @@ test("lint: the checker finds unused imports and whitespace problems, and thin/ 
   assert.ok(issues.some((i) => i.includes("tab character")));
   assert.ok(issues.some((i) => i.includes("trailing whitespace")));
   assert.deepEqual(lintAll(), []);
+});
+
+test("budget: base plus a part per task, capped by the ceiling, and invalid limits are rejected", () => {
+  const limits = { base: 20, perTask: 3, ceiling: 60 };
+  assert.equal(agentRunBudget(limits, 0), 20);
+  assert.equal(agentRunBudget(limits, 4), 32);
+  assert.equal(agentRunBudget(limits, 10), 50);
+  assert.equal(agentRunBudget(limits, 30), 60);
+  assert.throws(() => agentRunBudget({ base: 20, perTask: 3, ceiling: 10 }, 1), /ceiling/);
+  assert.throws(() => agentRunBudget({ base: 20, perTask: -1, ceiling: 60 }, 1), /perTask/);
+  assert.throws(() => agentRunBudget(limits, 1.5), /taskCount/);
 });

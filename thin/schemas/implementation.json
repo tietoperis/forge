@@ -19,7 +19,8 @@
             "minor",
             "interface",
             "data_model",
-            "requirement"
+            "requirement",
+            "test"
           ]
         },
         "observed": {
@@ -27,6 +28,28 @@
         },
         "proposal": {
           "type": "string"
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "claim": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "name",
+              "claim"
+            ]
+          }
         }
       },
       "required": [

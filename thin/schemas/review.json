@@ -54,6 +54,32 @@
           "suggestion"
         ]
       }
+    },
+    "disputes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "test_wrong",
+              "code_wrong"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "verdict",
+          "reason"
+        ]
+      }
     }
   },
   "required": [

@@ -15,3 +15,25 @@
 - `critic` 0.0.2: vakavuusluokka `critical` kattaa nyt myös viat, jotka estäisivät buildin valmistumisen (esim. portti, joka ei voi mennä läpi ennen myöhempää tehtävää). Peruste: K3:n ajossa Critic luokitteli juuri tällaisen vian (F-3) alhaiseksi.
 - Ennallaan: `test-author` ja `reviewer` ohjaavat reunatapauksiin vain vaatimusten omien hyväksymisehtojen kautta. Muissa rooleissa ei ollut speksikohtaisia esimerkkejä.
 - K3:n DoD-ajo (`evals/results/k3/`) tehtiin versioilla 0.0.1. K4 ajetaan versioilla 0.0.2.
+
+## 0.0.3 / 0.0.2 (2026-11-18, K4:n osan 1 jälkeen, ennen osia 2–4)
+
+**Syy: K4:n osan 1 (cli-bank) eval-tulosten yhteenveto,** `evals/results/k4/README.md`, kohta "Havainnot" 1 ja 2. Muutokset on tehty sessiossa, joka ei lukenut piilotettuja testisarjoja, holdout-speksiä, `spec.md`- eikä `answers.md`-tiedostoja. Prosessimuutokset ovat `thin/run.mjs`:ssä (`FORGE_VERSION` 0.0.1-thin).
+
+- `implementer` 0.0.2: uusi poikkeamalaji `kind: test`, johon kirjataan testit ja väite. Peruste: havainto 2. Kaikissa kolmessa C-ajossa Implementer raportoi virheelliset hyväksymistestit lajilla `requirement`, koska testivirheelle ei ollut omaa lajia, eikä silmukka vienyt väitettä eteenpäin.
+- `test-author` 0.0.2:
+  - Odotetut arvot johdetaan näkyvästi vaatimuksesta ja testin omasta syötteestä.
+  - Testin syötteen pitää olla kelvollinen muiden vaatimusten kannalta.
+  - Ennen palautusta testit tarkistetaan ristiin.
+  - Uusi osio "Fixing tests": tuomiot `test_fixed` / `test_correct` ja Reviewerin sitova tuomio.
+  - Peruste: havainto 2. Virheellisiä testejä oli 1–3 joka toistossa: laskuvirhe odotetussa arvossa, rivinumeroa ei laskettu oikein, syöte rikkoi toista vaatimusta ja apufunktiota kutsuttiin väärin.
+  - Erillistä validointiajoa ei lisätty, koska se maksaisi agenttiajon joka ajossa. Implementer tunnisti virheet jo nyt, ja jäljelle jäävät virheet käsitellään uudella reitillä.
+- `test-author` 0.0.2: esimerkkinimi `test_req_3_decimal_comma` korvattu muodolla `test_req_3_<condition>`. Peruste: sama vuotoperiaate kuin versiossa 0.0.2, sillä esimerkki oli speksikohtainen.
+- `reviewer` 0.0.2:
+  - Toimii riippumattomana ratkaisijana, kun Implementer ja Test Author ovat eri mieltä (`disputes`).
+  - Tarkistaa, ettei testien muutos heikentänyt testejä.
+  - Tarkistaa, onko testin odotettu arvo oikea syötteelle.
+  - Peruste: havainto 2. Reviewer ei ajautunut kertaakaan, ja kiistalle ei ollut ratkaisijaa.
+- `prompt-reader` 0.0.3: oletus, joka ratkaisee, hyväksytäänkö vai hylätäänkö syöte tai mitä käyttäjä näkee kelvollisesta syötteestä, on kysymys. Tällaiset kysytään ennen `detail`-tason kysymyksiä, ja enimmäismäärä on edelleen 7. Peruste: havainto 1. C-1 oletti syötteen muodon kysymättä, ja oletus oli väärä. Sama tapahtui K3:ssa. Ohje on yleinen eikä mainitse formaatteja.
+- Ennallaan: `constitution`, `architect` 0.0.1 ja `critic` 0.0.2.
+- cli-bankin K4-ajot (B ja C) tehtiin versioilla `prompt-reader` 0.0.2, `test-author` / `implementer` / `reviewer` 0.0.1 ja `FORGE_VERSION` 0.0.0-thin.

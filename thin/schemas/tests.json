@@ -47,6 +47,32 @@
     },
     "notes": {
       "type": "string"
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "test_fixed",
+              "test_correct"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "verdict",
+          "reason"
+        ]
+      }
     }
   },
   "required": [

@@ -6,7 +6,11 @@
     "sessionContinuity": true
   },
   "limits": {
-    "maxAgentRuns": 30,
+    "agentRuns": {
+      "base": 20,
+      "perTask": 3,
+      "ceiling": 60
+    },
     "maxAttempts": 3,
     "maxImproveRounds": 2,
     "maxTurns": {

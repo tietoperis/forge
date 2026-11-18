@@ -20,13 +20,28 @@
 | Ajotyökalut | valmis | `evals/k4/run.sh`, `status.mjs`, `summarize.mjs`, `lib/`; `node --test evals/k4/test/*.test.mjs` → 10/10 (tynkä-docker, ei mallikutsuja); `--dry-run` kaikille haaroille oikeassa repossa |
 | Ajosuunnitelma | hyväksytty | `evals/k4/README.md`: järjestys, neljä osaa, kesto, keskeytykset |
 | Osa 1: cli-bank, 9 ajoa | **valmis 2026-11-18** | `evals/results/k4/README.md`, `summary.md`: mediaani A 82,9 %, B 100 %, C 97,1 %. B vs. A +17,1 pp on tulos, C vs. B −2,9 pp ei ole tulos (vaihteluväli 11,4 pp). Rajapintavirheitä 0 |
-| Osat 2–4: library-api ja task-flow (18 ajoa), yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | |
+| Ohuen version korjaus osan 1 havaintojen perusteella (0.0.1-thin) | **valmis 2026-11-18** | ks. alla "Prosessikorjaus 0.0.1-thin" |
+| Osat 2–4: library-api ja task-flow (18 ajoa), yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | ajetaan versiolla 0.0.1-thin |
 
 **Osan 1 havainnot (yksityiskohdat: `evals/results/k4/README.md`)**
 
-- **IMPROVE-umpikuja kaikissa kolmessa C-ajossa:** Test Authorin hyväksymistesteissä oli 1–3 virheellistä testiä. Implementer tunnisti ne, mutta VERIFY-virhe ohjautuu vain Implementerille, joten molemmat kierrokset kuluivat ilman muutoksia. Ajo päättyi tilaan `DONE_WITH_OPEN_ISSUES`, eikä Reviewer ajautunut kertaakaan. Tämä on korjauskandidaatti `thin/run.mjs`:ään omassa sessiossaan K4:n jälkeen. Prosessia ei muuteta kesken vertailun.
+- **IMPROVE-umpikuja kaikissa kolmessa C-ajossa:** Test Authorin hyväksymistesteissä oli 1–3 virheellistä testiä. Implementer tunnisti ne, mutta VERIFY-virhe ohjautuu vain Implementerille, joten molemmat kierrokset kuluivat ilman muutoksia. Ajo päättyi tilaan `DONE_WITH_OPEN_ISSUES`, eikä Reviewer ajautunut kertaakaan. *Korjattu 2026-11-18 versiossa 0.0.1-thin (ks. alla). Käyttäjä päätti korjata prosessin ennen osia 2–4.*
 - **Intake ei aina kysy kaikkea:** C-1 ei kysynyt CSV-erottimesta (sama kuin K3:ssa), ja oletus siirtyi B-1:n speksiin.
 - **Työkalukorjaus:** K4:n ajotyökalu ei tuntenut lopputiloja `DONE_WITH_OPEN_ISSUES` ja `AWAITING_USER`. Korjattu commitissa `5b68726`, ja C-1 pisteytettiin uudelleen ajamatta sitä uudestaan.
+
+**Prosessikorjaus 0.0.1-thin (2026-11-18)**
+
+Peruste on osan 1 havainnot (`evals/results/k4/README.md`, "Havainnot" 1 ja 2). Muutokset tehtiin sessiossa, joka ei lukenut piilotettuja sarjoja, holdout-speksiä eikä `spec.md`- tai `answers.md`-tiedostoja. Mallikutsuja ei tehty.
+
+| Muutos | Näyttö |
+| --- | --- |
+| SPEC: testivirheväite (luvut 4, 5, 10, 11), Reviewer vähintään kerran, buildin agenttiajojen katto (luku 3), luku 20 | käyttäjä hyväksyi 2026-11-18; `docs/SPEC.md` |
+| `thin/run.mjs`: Implementerin `kind: test` -väite menee Test Authorille tyhjällä kontekstilla, kiista Reviewerille ja Reviewerin tuomio sitovana Test Authorille tai Implementerille. Reviewer ajetaan viimeistään viimeisellä kierroksella, vaikka portit olisivat punaisia. IMPROVE-vaiheen poikkeamat tallennetaan (ennen ne katosivat). `FORGE_VERSION` 0.0.1-thin | skenaariotestit "a test claim from the implementer goes to a fresh test author…", "a test claim the test author rejects is judged by the reviewer…", "the reviewer runs once at the last round even when the acceptance tests stay red", "a test claim made during IMPROVE is recorded; an unresolved dispute stays open" |
+| Agenttiajojen katto `min(ceiling, base + perTask × tehtävät)`, `flags.json`: `agentRuns: {base: 20, perTask: 3, ceiling: 60}` (korvaa kiinteän arvon 30) | `thin/lib/budget.mjs`; yksikkötesti "budget: …", skenaario "the agent run budget grows with the planned task count and still stops the run" |
+| Roolit: `implementer` 0.0.2, `test-author` 0.0.2, `reviewer` 0.0.2, `prompt-reader` 0.0.3 | `prompts/CHANGELOG.md` |
+| Tarkistukset | `node --test thin/test/*.test.mjs` → 21/21, `node thin/lint.mjs` → lint ok, `node --test evals/k4/test/*.test.mjs` → 11/11 (lopputiloja ja exit-koodeja ei muutettu) |
+
+**Versiot K4:n tuloksissa:** cli-bankin C- ja B-tulokset (osa 1) on ajettu korjaamattomalla versiolla 0.0.0-thin ja promptiversioilla `prompt-reader` 0.0.2, `test-author` / `implementer` / `reviewer` 0.0.1. library-api ja task-flow ajetaan korjatulla versiolla 0.0.1-thin. Versio näkyy jokaisen C-tuloksen `meta.json`:ssa (`forgeVersion`, `promptVersions`). Koska C:n prosessi vaihtuu speksien välillä, yhteenvedossa C:tä ei saa yhdistää speksien yli ilman versiomerkintää. cli-bankin C-tulos kuvaa vanhaa prosessia.
 
 **Ajotyökalujen päätökset**
 
@@ -171,7 +186,7 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
 ## Avoimet asiat
 
 - **K4:n ajot:** osa 1 (cli-bank) on valmis. Tekemättä ovat osat 2–4 (18 ajoa), yhteenveto, `evals/mechanisms.md` ja päätös. Ohje on tiedostossa `evals/k4/README.md`, ja tilan näkee komennolla `node evals/k4/status.mjs`.
-- **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). *Hoidettu ajoskriptissä:* `evals/k4/run.sh` tunnistaa tilanteen (exit 3), ja toisto ajetaan alusta `--retry`-lipulla. Lisäksi task-flow'n C-ajo saattaa osua 30 agenttiajon kattoon. Kattoa ei muuteta K4:n aikana.
+- **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). *Hoidettu ajoskriptissä:* `evals/k4/run.sh` tunnistaa tilanteen (exit 3), ja toisto ajetaan alusta `--retry`-lipulla. Agenttiajojen katto skaalautuu 2026-11-18 alkaen tehtävien määrän mukaan (0.0.1-thin, `base` 20 + 3 per tehtävä, enintään 60).
 - **Piilotettujen sarjojen muutokset:** käyttäjä tarkisti sarjat 2026-11-17. Ensimmäisen K4-ajon jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
 - **Rajapinnan noudattaminen K4:ssä:** K1:n tuotokset saivat 0 pistettä, koska rajapintaa ei ollut annettu. K4:ssä jokainen haara saa `interface.md`:n. Jos haara silti rikkoo rajapinnan, tulos on 0, ja se on kirjattava erikseen, jotta rajapintavirhettä ei tulkita toiminnalliseksi virheeksi.
 - **K4:n dokumentit päivitettävä ennen ajoja:** *tehty 2026-11-17 (SPEC luvut 14, 18 ja 20, `evals/specs/README.md`, CLAUDE.md).*

@@ -16,9 +16,10 @@ import * as git from "./lib/git.mjs";
 import { checkPaths } from "./lib/diffcheck.mjs";
 import { runGates, formatFailures, TASK_GATES, VERIFY_GATES } from "./lib/gates.mjs";
 import { writeReport } from "./lib/report.mjs";
+import { agentRunBudget } from "./lib/budget.mjs";
 
 const THIN = import.meta.dirname;
-const FORGE_VERSION = "0.0.0-thin";
+const FORGE_VERSION = "0.0.1-thin";
 
 // ---------- arguments ----------
 const argv = process.argv.slice(2);
@@ -55,6 +56,32 @@ const setPhase = (phase) => {
   save("state.json", { phase, forgeVersion: FORGE_VERSION, updatedAt: new Date().toISOString() });
 };
 let findingSeq = 0;
+/**
+ * Records a deviation. A `test` deviation (the implementer claims an acceptance test is wrong) also opens a
+ * finding and waits for the test author's verdict in IMPROVE (SPEC chapter 10, "Testivirheväite").
+ */
+function recordDeviation(taskId, deviation) {
+  const d = { id: `D-${state.deviations.length + 1}`, taskId, ...deviation };
+  if (d.kind === "test") {
+    d.status = "open";
+    d.findingId = addFinding({ mechanism: "test_claim", source: "implementer", severity: "high", taskId, description: `implementer claims acceptance tests are wrong: ${d.observed}`.slice(0, 400), suggestion: d.proposal }).id;
+  }
+  state.deviations.push(d);
+  save("deviations.json", state.deviations);
+  event("deviation", { id: d.id, task: taskId, kind: d.kind });
+  return d;
+}
+function resolveDeviation(d, status, resolution, findingStatus) {
+  d.status = status;
+  d.resolution = resolution;
+  const f = state.findings.find((x) => x.id === d.findingId);
+  if (f && findingStatus) {
+    f.status = findingStatus;
+    f.resolution = `${resolution.decidedBy}: ${resolution.verdict}: ${resolution.reason ?? ""}`.slice(0, 400);
+  }
+  save("deviations.json", state.deviations);
+  save("findings.json", state.findings);
+}
 function addFinding(f) {
   const finding = { id: `F-${++findingSeq}`, status: "open", requirementIds: [], ...f };
   state.findings.push(finding);
@@ -84,7 +111,7 @@ const runner = new AgentRunner({
   agentsFile: F("log", "agents.json"),
   settingsFile: F("log", "settings.json"),
   schemasDir: join(THIN, "schemas"),
-  maxRuns: flags.limits.maxAgentRuns,
+  maxRuns: agentRunBudget(flags.limits.agentRuns, 0), // raised from the task count after APPROVE
   event,
 });
 /**
@@ -280,6 +307,10 @@ if (autoApprove) {
   event("plan.approved", { by: "user" });
 }
 git.checkpoint(project, "forge: plan approved");
+runner.maxRuns = agentRunBudget(flags.limits.agentRuns, P.tasks.length);
+meta.agentRunBudget = runner.maxRuns;
+save("run.json", meta);
+event("budget.set", { maxAgentRuns: runner.maxRuns, tasks: P.tasks.length });
 
 // =============== ACCEPTANCE TESTS (test-first) ===============
 let testsBy = null;
@@ -334,11 +365,7 @@ for (const task of P.tasks) {
     const r = await agent({ role: "implementer", label: `implementer-${task.id}-a${attempt}`, taskId: task.id, schema: "implementation", session: resume ? { resume } : "new", policy, maxTurns: turns("implementer"), prompt }, `Implementer ${task.id}`);
     sessions.set(task.group, r.sessionId);
     lastImplementerSession = r.sessionId;
-    if (r.output.deviation) {
-      state.deviations.push({ id: `D-${state.deviations.length + 1}`, taskId: task.id, ...r.output.deviation });
-      save("deviations.json", state.deviations);
-      event("deviation", { task: task.id, kind: r.output.deviation.kind });
-    }
+    if (r.output.deviation) recordDeviation(task.id, r.output.deviation);
     if (r.violations.length) {
       const violations = r.violations;
       prompt = `Your changes for ${task.id} were rolled back to the checkpoint (path_violation). Forbidden changes: ${violations.map((v) => `${v.path}: ${v.reason}`).join("; ")}. Redo the task within your allowed paths: ${policy.writable.join(", ")}. If a change outside them is really needed, report it as a deviation.`;
@@ -362,28 +389,88 @@ for (const task of P.tasks) {
   if (!done) await stop(`${task.id} did not pass its gates in ${flags.limits.maxAttempts} attempts; waiting for the user`, "AWAITING_USER");
 }
 
+
 // =============== VERIFY ↔ REVIEW ↔ IMPROVE ===============
+// Who fixes a red VERIFY depends on the failure (SPEC chapters 10 and 11): an implementer's claim that an
+// acceptance test is wrong goes to the test author (fresh context); a disagreement goes to the reviewer;
+// everything else goes to the implementer. The reviewer runs at least once, also when the gates stay red.
 const allWritable = [...new Set([...P.tasks.flatMap((t) => t.allowedPaths), ...P.sharedPaths])];
 const improvePolicy = { writable: allWritable, forbidden: forbiddenForImplementer };
+const testPolicy = { writable: testDirs.map((d) => `${d}**`) };
+const claimsWith = (status) => state.deviations.filter((d) => d.kind === "test" && d.status === status);
+const claimView = (d) => ({ id: d.id, taskId: d.taskId, observed: d.observed, proposal: d.proposal, tests: d.tests ?? [], testAuthor: d.testAuthorReason });
+const gateSummary = (v) => v.results.map((g) => `${g.gate}:${g.ok ? "ok" : "fail"}`).join(" ");
 
 async function improve(round, instruction, label) {
   const before = git.checkpointIfDirty(project, `forge: before improve ${round}`);
   const resume = flags.mechanisms.sessionContinuity ? lastImplementerSession : null;
-  const r = await agent({ role: "implementer", label, schema: "implementation", session: resume ? { resume } : "new", policy: improvePolicy, maxTurns: turns("implementer"), prompt: `${instruction}\n\nYou may write: ${improvePolicy.writable.join(", ")}. Acceptance tests are read-only.\nGates:\n${gatesList(VERIFY_GATES)}` }, "Implementer (improve)");
+  const r = await agent({ role: "implementer", label, schema: "implementation", session: resume ? { resume } : "new", policy: improvePolicy, maxTurns: turns("implementer"), prompt: `${instruction}\n\nYou may write: ${improvePolicy.writable.join(", ")}. Acceptance tests are read-only; if you believe one is wrong with respect to the requirements, report it as a deviation with kind \`test\`.\nGates:\n${gatesList(VERIFY_GATES)}` }, "Implementer (improve)");
   lastImplementerSession = r.sessionId;
+  if (r.output.deviation) recordDeviation(`improve-${round}`, r.output.deviation);
   if (!r.violations.length) git.checkpoint(project, `forge: improve ${round}`);
   return before;
 }
 
-async function fixTests(round, items) {
-  const policy = { writable: testDirs.map((d) => `${d}**`) };
-  const r = await agent({ role: "test-author", label: `test-author-fix-${round}`, schema: "tests", session: "new", policy, maxTurns: turns("test-author"), prompt: `A reviewer found problems in the acceptance tests in ${testDirs.join(", ")}. Fix only the tests that are actually wrong with respect to .forge/requirements.json; do not weaken tests to match the implementation.\n${JSON.stringify(items, null, 2)}` }, "Test Author (fix)", { stopOnFailure: false });
-  if (!r.ok || r.violations.length) return;
-  {
-    git.checkpoint(project, `forge: acceptance tests fixed (round ${round})`);
-    event("tests.changed", { round, by: "test-author", reason: "reviewer" });
+/** Test author with a fresh context; returns the agent result, or null when the run failed or was rolled back. */
+async function testAuthorFix(round, label, prompt, reason) {
+  const r = await agent({ role: "test-author", label, schema: "tests", session: "new", policy: testPolicy, maxTurns: turns("test-author"), prompt }, "Test Author (fix)", { stopOnFailure: false });
+  if (!r.ok || r.violations.length) {
+    event("tests.fix_failed", { round, reason, failure: r.ok ? "path_violation" : r.failure });
+    return null;
+  }
+  const changed = git.changedPaths(project).filter((p) => testDirs.some((d) => p.startsWith(d)));
+  git.checkpointIfDirty(project, `forge: acceptance tests fixed (round ${round}, ${reason})`);
+  if (changed.length) {
+    event("tests.changed", { round, by: "test-author", reason, files: changed.join(" ") });
     state.testsChanged = (state.testsChanged ?? 0) + 1;
   }
+  return r;
+}
+
+const TEST_FIX_RULES = `Judge against .forge/requirements.json and the attachments in .forge/intake/attachments/, not against the implementation. Change a test only where the requirements prove it wrong; never weaken a test to match the implementation. For every expected value you keep or change, derive it from the requirement and the test's own input.`;
+
+/** IMPROVE for implementer claims: the test author judges each claim. Upheld tests become disputes. */
+async function judgeClaims(round, claims) {
+  const r = await testAuthorFix(round, `test-author-claims-${round}`, `The implementer claims that these acceptance tests in ${testDirs.join(", ")} are wrong. ${TEST_FIX_RULES}\nFor each claim return an entry in \`claims\` with its id and a verdict: \`test_fixed\` if the test contradicted its requirements and you corrected it, or \`test_correct\` if the test matches the requirements (name the requirement and show how the expected value follows from it).\n\nClaims:\n${JSON.stringify(claims.map(claimView), null, 2)}\n\nAcceptance gate output:\n${formatFailures(verify)}`, "implementer claim");
+  const verdicts = new Map((r?.output.claims ?? []).map((c) => [c.id, c]));
+  for (const d of claims) {
+    const v = verdicts.get(d.id);
+    if (v?.verdict === "test_fixed") {
+      resolveDeviation(d, "resolved", { decidedBy: "test-author", verdict: "test_fixed", reason: v.reason }, "fixed_pending_verify");
+    } else {
+      d.testAuthorReason = v?.reason ?? "no verdict from the test author";
+      resolveDeviation(d, "disputed", { decidedBy: "test-author", verdict: "test_correct", reason: d.testAuthorReason });
+      event("test_claim.disputed", { id: d.id });
+    }
+  }
+}
+
+async function review(round) {
+  setPhase("REVIEW");
+  const disputes = claimsWith("disputed");
+  const parts = [
+    `Review the implementation. The change to review is \`git diff ${baseCommit} HEAD\` (acceptance tests were committed at ${testsCommit}). Test directories: ${testDirs.join(", ")}. Gates:\n${gatesList(VERIFY_GATES)}`,
+    `Acceptance tests changed after they were written: see \`git diff ${testsCommit} HEAD -- ${testDirs.join(" ")}\`. Check that no change weakened a test.`,
+  ];
+  if (!verify.ok) parts.push(`The VERIFY gates are red (${gateSummary(verify)}). Review the code as it is.`);
+  if (disputes.length) parts.push(`The implementer and the test author disagree about these acceptance tests. Decide each one against the requirements: return an entry in \`disputes\` with its id and verdict \`test_wrong\` (the test contradicts the requirements) or \`code_wrong\` (the implementation must change), with the requirement and your evidence.\n${JSON.stringify(disputes.map(claimView), null, 2)}`);
+  const rv = await agent({ role: "reviewer", label: `reviewer-${round}`, schema: "review", session: "new", policy: READ_ONLY, maxTurns: turns("reviewer"), prompt: parts.join("\n\n") }, "Reviewer", { stopOnFailure: false });
+  if (!rv.ok) {
+    event("review.failed", { failure: rv.failure });
+    return null;
+  }
+  save("review.json", rv.output);
+  const verdicts = new Map((rv.output.disputes ?? []).map((x) => [x.id, x]));
+  for (const d of disputes) {
+    const v = verdicts.get(d.id);
+    if (v) {
+      d.reviewerReason = v.reason;
+      resolveDeviation(d, v.verdict === "test_wrong" ? "ruled_test_wrong" : "ruled_code_wrong", { decidedBy: "reviewer", verdict: v.verdict, reason: v.reason }, v.verdict === "code_wrong" ? "wont_fix" : undefined);
+      event("test_claim.ruled", { id: d.id, verdict: v.verdict });
+    }
+  }
+  const added = rv.output.findings.map((f) => addFinding({ mechanism: "reviewer", source: "review", severity: f.severity, requirementIds: f.requirementIds, location: f.location, description: f.description, suggestion: f.suggestion, target: f.target }));
+  return added.filter((f) => f.severity === "critical" || f.severity === "high" || (f.severity === "medium" && f.target === "code"));
 }
 
 let verify;
@@ -393,38 +480,66 @@ for (let round = 0; ; round++) {
   verify = runGates(project, P.gates, VERIFY_GATES);
   state.lastVerify = verify.results.map(({ gate, ok, code, durationMs }) => ({ gate, ok, code, durationMs }));
   save("verify.json", verify);
-  event("gates", { phase: "VERIFY", round, ok: verify.ok, gates: verify.results.map((g) => `${g.gate}:${g.ok ? "ok" : "fail"}`).join(" ") });
-  if (!verify.ok) {
+  event("gates", { phase: "VERIFY", round, ok: verify.ok, gates: gateSummary(verify) });
+  if (verify.ok) {
+    for (const f of state.findings.filter((f) => f.phase === "VERIFY" && f.status === "open")) f.status = "fixed";
+    for (const d of [...claimsWith("open"), ...claimsWith("disputed")]) resolveDeviation(d, "resolved", { decidedBy: "engine", verdict: "moot", reason: "the acceptance tests pass" }, "wont_fix");
+    save("findings.json", state.findings);
+  } else {
     for (const g of verify.results.filter((g) => !g.ok)) addFinding({ mechanism: `gate.${g.gate}`, source: "gate", severity: "high", phase: "VERIFY", description: `${g.gate} failed in VERIFY round ${round}: ${g.output.split("\n").filter(Boolean).slice(-3).join(" | ").slice(0, 300)}` });
-    if (round >= flags.limits.maxImproveRounds) break;
-    setPhase("IMPROVE");
-    await improve(round + 1, `VERIFY failed. Make the gates pass without editing the acceptance tests.\n\n${formatFailures(verify)}`, `implementer-improve-${round + 1}`);
+  }
+  const final = round >= flags.limits.maxImproveRounds;
+
+  // REVIEW once: when VERIFY is green, when a dispute needs a judge, or at the last round whatever the gates say.
+  let blocking = [];
+  if (flags.mechanisms.reviewer && !reviewed && (verify.ok || final || claimsWith("disputed").length)) {
+    const b = await review(round);
+    if (b) {
+      reviewed = true;
+      blocking = b;
+    }
+  }
+  if (final) break;
+  const testRulings = claimsWith("ruled_test_wrong");
+  const codeRulings = claimsWith("ruled_code_wrong");
+  if (verify.ok && !blocking.length) break;
+
+  setPhase("IMPROVE");
+  const claims = claimsWith("open");
+  if (!verify.ok && claims.length && flags.mechanisms.testFirst) {
+    await judgeClaims(round + 1, claims);
+    // The same round continues with the implementer only if the gates are still red for reasons nobody disputes.
+    const after = runGates(project, P.gates, VERIFY_GATES);
+    event("gates", { phase: "IMPROVE", round: round + 1, ok: after.ok, gates: gateSummary(after) });
+    if (!after.ok && !claimsWith("disputed").length) await improve(round + 1, `VERIFY is still red after the test author answered your claims. Make the gates pass without editing the acceptance tests.\n\n${formatFailures(after)}`, `implementer-improve-${round + 1}`);
     continue;
   }
-  for (const f of state.findings.filter((f) => f.phase === "VERIFY" && f.status === "open")) f.status = "fixed";
-  save("findings.json", state.findings);
 
-  if (!flags.mechanisms.reviewer || reviewed) break;
-  setPhase("REVIEW");
-  const rv = await agent({ role: "reviewer", schema: "review", session: "new", policy: READ_ONLY, maxTurns: turns("reviewer"), prompt: `Review the implementation. The change to review is \`git diff ${baseCommit} HEAD\` (acceptance tests were committed at ${testsCommit}). Test directories: ${testDirs.join(", ")}. Gates:\n${gatesList(VERIFY_GATES)}` }, "Reviewer", { stopOnFailure: false });
-  if (!rv.ok) {
-    event("review.failed", { failure: rv.failure });
-    break;
-  }
-  reviewed = true;
-  save("review.json", rv.output);
-  const added = rv.output.findings.map((f) => addFinding({ mechanism: "reviewer", source: "review", severity: f.severity, requirementIds: f.requirementIds, location: f.location, description: f.description, suggestion: f.suggestion, target: f.target }));
-  const blocking = added.filter((f) => f.severity === "critical" || f.severity === "high" || (f.severity === "medium" && f.target === "code"));
-  if (!blocking.length || round >= flags.limits.maxImproveRounds) break;
-  setPhase("IMPROVE");
-  const testItems = blocking.filter((f) => f.target === "test");
+  const testItems = [...blocking.filter((f) => f.target === "test"), ...testRulings.map((d) => ({ ...claimView(d), ruling: "the reviewer ruled the test wrong", reviewer: d.reviewerReason }))];
   const codeItems = blocking.filter((f) => f.target !== "test");
-  if (testItems.length) await fixTests(round + 1, testItems);
-  if (codeItems.length) await improve(round + 1, `A reviewer found these problems. Fix them.\n${JSON.stringify(codeItems, null, 2)}`, `implementer-review-fix-${round + 1}`);
+  let current = verify;
+  if (testItems.length) {
+    const r = await testAuthorFix(round + 1, `test-author-fix-${round + 1}`, `A reviewer found problems in the acceptance tests in ${testDirs.join(", ")}. ${TEST_FIX_RULES} Where the reviewer ruled a test wrong, correct it according to the ruling.\n${JSON.stringify(testItems, null, 2)}`, "reviewer");
+    for (const d of testRulings) if (r) resolveDeviation(d, "resolved", d.resolution, "fixed_pending_verify");
+    if (!verify.ok) {
+      // The implementer gets a red VERIFY only if it is still red after the test fix.
+      current = runGates(project, P.gates, VERIFY_GATES);
+      event("gates", { phase: "IMPROVE", round: round + 1, ok: current.ok, gates: gateSummary(current) });
+    }
+  }
+  const upheld = claimsWith("disputed");
+  const instruction = [];
+  if (!current.ok) instruction.push(`VERIFY failed. Make the gates pass without editing the acceptance tests.\n\n${formatFailures(current)}`);
+  if (codeItems.length) instruction.push(`A reviewer found these problems. Fix them.\n${JSON.stringify(codeItems, null, 2)}`);
+  if (codeRulings.length) instruction.push(`The reviewer ruled that these acceptance tests are correct and the implementation must change:\n${JSON.stringify(codeRulings.map((d) => ({ id: d.id, tests: d.tests ?? [], reviewer: d.reviewerReason })), null, 2)}`);
+  if (upheld.length) instruction.push(`The test author upheld these acceptance tests against your claim; treat them as correct unless you can show which requirement they contradict:\n${JSON.stringify(upheld.map(claimView), null, 2)}`);
+  if (instruction.length && (!current.ok || codeItems.length || codeRulings.length)) await improve(round + 1, instruction.join("\n\n"), codeItems.length ? `implementer-review-fix-${round + 1}` : `implementer-improve-${round + 1}`);
+  for (const d of codeRulings) d.status = "resolved";
   for (const f of blocking) f.status = "fixed_pending_verify";
+  save("deviations.json", state.deviations);
   save("findings.json", state.findings);
 }
-// Review fixes are confirmed only by a green VERIFY afterwards.
+// Fixes are confirmed only by a green VERIFY afterwards.
 for (const f of state.findings.filter((f) => f.status === "fixed_pending_verify")) f.status = verify.ok ? "fixed" : "open";
 save("findings.json", state.findings);
 

@@ -127,6 +127,8 @@ Tilauksen käyttörajat (5 tunnin ikkuna ja viikkoraja) ovat Forgen todellinen r
 
 Budjetti määritellään agenttiajoina ja tokeneina komento- ja vaihekohtaisesti, esimerkiksi `plan.maxAgentRuns: 15`, `plan_hard.maxAgentRuns: 40`, `build.maxImproveRounds: 3`. Ylitys pysäyttää vaiheen hallitusti ja raportoi tilanteen; se ei koskaan jatka hiljaa.
 
+Buildin agenttiajojen katto skaalautuu suunnitelman kokoon: `build.agentRuns: { base, perTask, ceiling }`, ja katto on `min(ceiling, base + perTask × tehtävien määrä)`. Ennen APPROVEa katto on `base`; hyväksynnän jälkeen Engine laskee sen tehtävistä ja kirjaa sen tapahtumaksi. `ceiling` on ehdoton yläraja, joten iso suunnitelma ei voi kasvattaa budjettia rajatta.
+
 Kokoluokkien M ja L projektit (luku 5) kestävät todennäköisesti usean 5 tunnin ikkunan yli. APPROVE-yhteenvedon käyttöarvio kertoo tämän etukäteen.
 
 **Huomiobudjetti**
@@ -214,10 +216,11 @@ type Finding = {
 type Deviation = {
   id: string;
   taskId: string;
-  kind: "minor" | "interface" | "data_model" | "requirement";
+  kind: "minor" | "interface" | "data_model" | "requirement" | "test";
   observed: string;
   proposal?: string;
-  resolution?: { decidedBy: RoleId; adr?: string; affectedTasks: string[] };
+  tests?: { file: string; name: string; claim: string }[];  // kind "test": väitetysti väärät hyväksymistestit
+  resolution?: { decidedBy: RoleId; verdict?: "test_fixed" | "test_correct" | "test_wrong" | "code_wrong" | "moot"; reason?: string; adr?: string; affectedTasks: string[] };
 };
 
 type ForgeEvent = {
@@ -244,7 +247,8 @@ stateDiagram-v2
   SKELETON --> BUILD: käyttäjä kokeilee ja jatkaa
   SKELETON --> PLAN: käyttäjä pyytää muutoksia
   BUILD --> VERIFY
-  VERIFY --> REVIEW
+  VERIFY --> REVIEW: portit vihreänä, kiista tai kierrosraja
+  VERIFY --> IMPROVE: portit punaisena
   REVIEW --> IMPROVE: löydöksiä
   IMPROVE --> VERIFY: ajetaan uudelleen
   REVIEW --> DONE: ei critical/high
@@ -491,9 +495,19 @@ Jokainen odottamaton tilanne käsitellään näkyvästi: dokumentaatio päivitty
    - `minor` (tehtävän sisäinen, ei vaikuta rajapintoihin): Implementer ratkaisee itse ja kirjaa ratkaisun.
    - `interface` tai `data_model`: tehtävä pysähtyy, ja Architect tekee minipäätöksen ja kirjoittaa ADR:n.
    - `requirement` (vaatimus on mahdoton tai ristiriitainen): Architect ehdottaa ratkaisua, ja se eskaloidaan käyttäjälle, koska vaatimukset ovat lukitut.
+   - `test` (hyväksymistesti on väärä vaatimukseen nähden): käsitellään testivirheväitteenä, ks. alla.
 3. Engine tekee vaikutusanalyysin tehtävägraafista. Kaikki tehtävät, joiden `interfacesTouched` kattaa muuttuneen rajapinnan, merkitään `needs_update`-tilaan. Valmiit tehtävät tarkistetaan uudelleen, ja käynnissä olevat saavat päivityksen seuraavassa rajakohdassa.
 4. `plan.md` ja `conventions.md` päivitetään, ja `planVersion` kasvaa.
 5. PM saa tiiviin yhteenvedon ("poikkeama: X, ratkaisu: Y, vaikutus: Z tehtävää") ja näyttää sen käyttäjälle tapahtumana.
+
+**Testivirheväite**
+
+Implementer ei saa muokata hyväksymistestejä. Kun se pitää testiä vääränä, se palauttaa `deviation`-kentän lajilla `test` ja nimeää testit ja väitteensä. Väite käsitellään IMPROVE-vaiheessa, kun hyväksymisportti on punainen:
+
+1. Test Author saa väitteen, porttitulosteen ja vaatimukset tyhjällä kontekstilla. Se ei näe Implementerin keskustelua. Jokaisesta väitteestä se antaa tuomion perusteluineen: `test_fixed` (testi oli väärä vaatimukseen nähden ja korjattiin) tai `test_correct` (testi vastaa vaatimusta). Testiä ei saa heikentää toteutuksen mukaiseksi.
+2. Jos Test Author ja Implementer ovat eri mieltä (`test_correct`), kiistan ratkaisee Reviewer riippumattomana roolina: `test_wrong` palauttaa testin Test Authorille sitovana tuomiona, `code_wrong` lähettää korjauksen Implementerille. Jos syy on vaatimuksessa itsessään, kiista käsitellään `requirement`-poikkeamana.
+3. Jokainen käsittelykierros on IMPROVE-kierros, joten `build.maxImproveRounds` rajaa myös tätä reittiä. Ratkaisematon kiista jää avoimeksi löydökseksi loppuraporttiin.
+4. Väite, jonka testi menee läpi ilman muutosta, merkitään `moot`-tuomiolla.
 
 **Virheluokitus**
 
@@ -542,7 +556,8 @@ Porttien komennot tulevat suunnitelmasta (`plan.md`: `gates:`), koska ne riippuv
 **Testien suojaus**
 
 - Hyväksymistestit kirjoitetaan ennen toteutusta vaatimuksista, ja ne ovat Implementerille kirjoitussuojattuja.
-- Test Author saa muuttaa hyväksymistestiä vain, jos testi on todistetusti väärä vaatimukseen nähden (`flaky_test` tai virhe testissä). Muutos kirjataan ja näytetään loppuraportissa.
+- Test Author johtaa jokaisen odotetun arvon näkyvästi vaatimuksesta ja testin omasta syötteestä ja tarkistaa testit ristiin vaatimuksia vasten ennen palautusta.
+- Test Author saa muuttaa hyväksymistestiä vain, jos testi on todistetusti väärä vaatimukseen nähden (`flaky_test`, virhe testissä tai Reviewerin tuomio `test_wrong`, luku 10). Muutos ja sen tuomio kirjataan ja näytetään loppuraportissa, ja Reviewer saa testihakemistojen diffin testien kirjoittamisen jälkeen, jotta heikennys näkyy.
 - Hyväksymiskriteerejä ei muuteta sen vuoksi, että toteutus ei täytä niitä.
 - Läpäisevä testi ei vielä todista vaatimusta. Engine kirjaa jokaisesta hyväksymistestistä, että se epäonnistui ennen toteutusta, ja Reviewer vertaa jokaista testiä vaatimuksen hyväksymisehtoihin. Testi, joka ei oikeasti tarkista ehtoa, on `high`-löydös Test Authorille.
 
@@ -562,6 +577,8 @@ Porttien komennot tulevat suunnitelmasta (`plan.md`: `gates:`), koska ne riippuv
 
 - `critical` ja `high` korjataan aina. `medium` korjataan, jos korjaus on rajattu yhteen tehtävään. `low` kirjataan loppuraporttiin.
 - Silmukka päättyy, kun avoimia `critical`- tai `high`-löydöksiä ei ole, kun `build.maxImproveRounds` täyttyy tai kun sama löydös toistuu (eskalointi, luku 10).
+- VERIFY-virheen korjaaja valitaan virheen mukaan: testivirheväite menee Test Authorille (luku 10), muut virheet Implementerille.
+- Reviewer ajetaan vähintään kerran jokaisessa buildissa: kun VERIFY menee läpi, kun testivirheväitteestä on kiista tai viimeistään kierrosrajan täyttyessä, vaikka portit jäisivät punaisiksi. Silloin löydökset jäävät avoimiksi loppuraporttiin.
 - Jokaisen korjauksen jälkeen VERIFY ajetaan kokonaan uudelleen, jotta korjaus ei riko muuta.
 
 ## 12. Turvallisuus, eristys ja checkpointit
@@ -963,6 +980,12 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Läpinäkyvyys (luku 13):** loppuraportin Mikä löysi minkä -taulukko.
 - **Suunnittelu (luku 8):** kevyt suunnitelma oletukseksi, Arena ehdolliseksi.
 - **Toteutusvaiheet (luku 18):** uusi v0.0, kevennetty v0.1, v0.2 jaettu kahtia, Existing Project Mode aikaistettu, Arena ja rinnakkaisuus viimeiseksi. Kokoarvio 6–10 tuhatta riviä.
+
+### Tarkennukset K4:n osan 1 jälkeen (2026-11-18)
+
+- **Testivirheväite (luvut 4, 5, 10 ja 11):** poikkeamalaji `test`; Implementerin väite menee Test Authorille tyhjällä kontekstilla ja kiista Reviewerille. Ennen tätä VERIFY-virhe palasi aina Implementerille, joka ei voi muuttaa testejä, ja IMPROVE-kierrokset kuluivat turhaan (K4, cli-bank, kaikki C-toistot).
+- **Review (luku 11):** Reviewer ajetaan vähintään kerran myös silloin, kun portit jäävät punaisiksi.
+- **Budjetti (luku 3):** buildin agenttiajojen katto lasketaan tehtävien määrästä ja sillä on yläraja.
 
 ### Tarkennukset K4:ää varten (2026-11-17)
 

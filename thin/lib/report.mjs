@@ -57,7 +57,7 @@ export function writeReport({ state, meta, usage, ok, stopReason, F }) {
   out.push("");
 
   out.push("## Deviations", "");
-  out.push(state.deviations.length ? state.deviations.map((d) => `- ${d.id} (${d.taskId}, ${d.kind}): ${d.observed}${d.proposal ? ` → ${d.proposal}` : ""}`).join("\n") : "None.", "");
+  out.push(state.deviations.length ? state.deviations.map((d) => `- ${d.id} (${d.taskId}, ${d.kind}${d.status ? `, ${d.status}` : ""}): ${d.observed}${d.proposal ? ` → ${d.proposal}` : ""}${d.resolution ? ` [${d.resolution.decidedBy}: ${d.resolution.verdict}${d.resolution.reason ? `: ${d.resolution.reason}` : ""}]` : ""}`).join("\n") : "None.", "");
   out.push(`Acceptance tests changed after they were written: ${state.testsChanged ?? 0}.`, "");
 
   out.push("## User attention", "");

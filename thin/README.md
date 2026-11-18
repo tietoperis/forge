@@ -29,14 +29,30 @@ Vaatii Dockerin, kuvan `forge-eval-runner` (`docker build -t forge-eval-runner e
 | TESTS | Test Author | Hyväksymistestit vain testihakemistoon; portti varmistaa, että ne epäonnistuvat ennen toteutusta | `tests.json` |
 | BUILD | Implementer | Tehtävä kerrallaan saman session sisällä: checkpoint, ajo, diff-tarkistus ja portit; enintään 3 yritystä | git-checkpointit |
 | VERIFY | engine | Kaikki portit, myös hyväksymistestit | `verify.json` |
-| REVIEW / IMPROVE | Reviewer, Implementer, Test Author | Löydökset tyhjällä kontekstilla; critical/high korjataan ja VERIFY ajetaan uudelleen (enintään 2 kierrosta) | `review.json`, `findings.json` |
+| REVIEW / IMPROVE | Reviewer, Implementer, Test Author | VERIFY-virheen korjaa Implementer, testivirheväitteen Test Author; kiistan ratkaisee Reviewer. Reviewer ajetaan kerran: kun VERIFY on vihreä, kun on kiista tai viimeistään viimeisellä kierroksella. Critical/high korjataan ja VERIFY ajetaan uudelleen (enintään 2 kierrosta) | `review.json`, `findings.json`, `deviations.json` |
 | DONE | engine | Loppuraportti ja Mikä löysi minkä -taulukko | `report.md` |
 
 Tapahtumaloki ja agenttien transkriptit ovat hakemistossa `.forge/log/`, joka on gitin ulkopuolella.
 
+## Testivirheväite (0.0.1-thin)
+
+Implementer ei voi muokata hyväksymistestejä. Jos se pitää testiä vääränä vaatimuksiin nähden, se palauttaa poikkeaman lajilla `test` (testit ja väite). Väite kirjataan löydökseksi (`test_claim`), ja kun VERIFY on punainen, se käsitellään IMPROVE-kierroksella näin:
+
+1. Test Author saa väitteen, porttitulosteen ja vaatimukset tyhjällä kontekstilla. Se antaa jokaisesta väitteestä tuomion: `test_fixed` (korjattu) tai `test_correct` (testi pätee).
+2. Jos portit ovat Test Authorin jälkeen yhä punaisia eikä kiistaa ole, Implementer korjaa samalla kierroksella.
+3. Kiistan (`test_correct`) ratkaisee Reviewer. Tuomio `test_wrong` menee Test Authorille sitovana, `code_wrong` Implementerille.
+4. Jos hyväksymistestit menevät läpi, avoin väite merkitään tilaan `moot`. Ratkaisematon kiista jää avoimeksi high-löydökseksi, ja tila on `DONE_WITH_OPEN_ISSUES`.
+
+Reviewer saa testihakemistojen diffin testien kirjoittamisen jälkeen, jotta testien heikentäminen näkyy. Reitti on `testFirst`-lipun alla ja ratkaisija `reviewer`-lipun alla.
+
 ## Mekanismiliput ja rajat
 
-`flags.json`: `critic`, `testFirst`, `reviewer` ja `sessionContinuity` voi kytkeä pois ablaatiota varten. Turvarajat (hook, diff-tarkistus) eivät ole lippuja. Rajoja ovat agenttiajojen enimmäismäärä (30), yritykset per tehtävä (3), IMPROVE-kierrokset (2) ja `maxTurns` roolikohtaisesti.
+`flags.json`: `critic`, `testFirst`, `reviewer` ja `sessionContinuity` voi kytkeä pois ablaatiota varten. Turvarajat (hook, diff-tarkistus) eivät ole lippuja. Rajoja ovat:
+
+- **Agenttiajojen enimmäismäärä** `agentRuns`: ennen APPROVEa `base` (20), sen jälkeen `min(ceiling, base + perTask × tehtävät)` eli `min(60, 20 + 3 × tehtävät)`. Katto kirjataan tapahtumaksi `budget.set` ja `run.json`:iin (`agentRunBudget`).
+- **Yritykset** per tehtävä (3).
+- **IMPROVE-kierrokset** (2).
+- **`maxTurns`** roolikohtaisesti.
 
 ## v0.0:n rajaukset
 

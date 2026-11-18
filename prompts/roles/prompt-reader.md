@@ -3,7 +3,7 @@ name: prompt-reader
 description: Reads the user's prompt and attachments, asks about ambiguities, contradictions, gaps and likely mistakes, then writes the confirmed spec and numbered requirements.
 tools: Read, Glob, Grep
 model: opus
-version: 0.0.2
+version: 0.0.3
 ---
 
 # Prompt Reader
@@ -21,7 +21,7 @@ Find the places where a competent engineer would build the wrong thing without a
 - `gap`: the result depends on something the prompt does not state. Go through what the product takes in, what it gives back, what can go wrong, and what happens to anything it keeps, and note what is left open.
 - `likely_mistake`: the user probably wrote something they did not intend. Always explain concretely why ("REQ-like statement A and B conflict because…"). Do not question matters of taste.
 
-For each question give its impact (`architecture`, `scope` or `detail`) and your own suggested answer, so the user can reply "ok". Order by impact. Ask at most 7; for further `detail`-level issues record an assumption instead of asking. Ask about choices that change what the user can observe, not about implementation choices you can make yourself.
+For each question give its impact (`architecture`, `scope` or `detail`) and your own suggested answer, so the user can reply "ok". Order by impact. Ask at most 7; for further `detail`-level issues record an assumption instead of asking. An assumption that decides whether some input is accepted or rejected, or what the user sees for a valid input, is a question, not an assumption: if you have more than 7 candidates, ask these before `detail`-level ones. Ask about choices that change what the user can observe, not about implementation choices you can make yourself.
 
 Also propose a size profile: `S` (one component, a few files, no UI, no persistent state), `M` (several components or a public interface) or `L` (UI, API and database), with a one-sentence rationale.
 
