@@ -48,7 +48,7 @@ Ennen ensimmäistä oikeaa ajoa kannattaa ajaa yksi solu (esim. `A cli-bank 1`) 
 | A ja B cli-bank, library-api | 2–5 min |
 | A ja B task-flow | 10–30 min |
 
-Koko matriisi vie noin 6–9 tuntia ja todennäköisesti satojatuhansia tai yli miljoona output-tokenia. Tunnettu riski: task-flow'n C saattaa osua ohuen version 30 agenttiajon kattoon (`thin/flags.json`). Silloin ajo pysähtyy, ja tulos pisteytetään sellaisenaan.
+Koko matriisi vie noin 6–9 tuntia ja todennäköisesti satojatuhansia tai yli miljoona output-tokenia. Ohuen version agenttiajojen katto skaalautuu versiosta 0.0.1-thin alkaen suunnitelman tehtävien määrän mukaan: `min(60, 20 + 3 × tehtävät)` (`thin/flags.json`, `agentRuns`). cli-bankin osa 1 ajettiin vielä kiinteällä 30 ajon katolla (0.0.0-thin). Jos C osuu kattoon, ajo pysähtyy, ja tulos pisteytetään sellaisenaan.
 
 ## Keskeytykset
 
