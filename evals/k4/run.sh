@@ -78,7 +78,7 @@ fi
 docker info >/dev/null 2>&1 || { echo "Docker is not running" >&2; exit 1; }
 
 # ---------- scoring and meta ----------
-outcome="" phase="" started_at="" start_s=0 finished_at="" duration_s=""
+outcome="" phase="" started_at="" start_s=0 finished_at="" duration_s="" exit_code="" scored_with=""
 write_meta() {
   local score_file="$1"
   local args_file="$run_root/meta-args.json"
@@ -95,7 +95,7 @@ write_meta() {
     startedAt "$started_at" finishedAt "${finished_at:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" durationS "${duration_s:-$(( $(date +%s) - start_s ))}" \
     forgeCommit "$forge_commit" forgeDirty "$forge_dirty" claudeCodeVersion "$cc_version" \
     work "$work" logDir "$log_dir" resultDir "$res" repo "$repo" modelArg "$model_arg" \
-    scoreFile "$score_file" cSpecSha256 "$c_sha" \
+    scoreFile "$score_file" cSpecSha256 "$c_sha" exitCode "$exit_code" scoredWithCommit "$scored_with" \
     inputFiles "$(printf '%s\n' "${input_files[@]}" | node -e 'console.log(JSON.stringify(require("node:fs").readFileSync(0,"utf8").split("\n").filter(Boolean)))')"
   cli meta "$args_file"
 }
@@ -103,7 +103,7 @@ write_meta() {
 score_and_finish() {
   finished_at="${finished_at:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
   duration_s="${duration_s:-$(( $(date +%s) - start_s ))}"
-  if [[ "$outcome" == "done" || "$outcome" == "stopped" ]]; then
+  if [[ "$outcome" == "done" || "$outcome" == "open_issues" || "$outcome" == "stopped" ]]; then
     echo "--- scoring $spec $cell ---"
     if "$repo/evals/hidden/score.sh" "$spec" "$work" "$res/score.json"; then
       write_meta "$res/score.json"
@@ -130,8 +130,17 @@ cc_version="$(docker run --rm forge-eval-runner claude --version 2>/dev/null | h
 
 if [[ $score_only -eq 1 ]]; then
   [[ -f "$res/meta.json" && -d "$work" ]] || { echo "nothing to rescore: $res/meta.json or $work missing" >&2; exit 1; }
-  read -r outcome phase started_at finished_at duration_s < <(node -e 'const m=require(process.argv[1]); console.log(m.outcome, m.finalPhase || "-", m.startedAt, m.finishedAt, m.durationS)' "$res/meta.json")
+  # Keep the run's own timing, Forge commit and exit code; record the commit that scored it.
+  read -r outcome phase started_at finished_at duration_s run_commit run_dirty run_exit < <(node -e 'const m=require(process.argv[1]); console.log(m.outcome, m.finalPhase || "-", m.startedAt, m.finishedAt, m.durationS, m.forge.commit, m.forge.dirty ? 1 : 0, m.exitCode ?? "-")' "$res/meta.json")
   [[ "$phase" == "-" ]] && phase=""
+  [[ "$run_exit" == "-" ]] || exit_code="$run_exit"
+  [[ "$run_commit" == "$forge_commit" ]] || scored_with="$forge_commit"
+  forge_commit="$run_commit" forge_dirty="$run_dirty"
+  if [[ "$branch" == "C" ]]; then
+    # Reclassify from the state file (the classification may have been fixed since the run).
+    read -r outcome phase < <(cli thin-outcome "${exit_code:--}" "$work" | node -e 'const o=JSON.parse(require("node:fs").readFileSync(0,"utf8")); console.log(o.outcome, o.phase || "-")')
+    [[ "$phase" == "-" ]] && phase=""
+  fi
   score_and_finish
 fi
 
@@ -161,6 +170,7 @@ if [[ "$branch" == "C" ]]; then
   "$repo/thin/run.sh" --prompt "$specs/prompt.md" --attach "$specs/interface.md" --answers "$specs/answers.md" --work "$work" \
     2>&1 | tee "$log_dir/thin.log"
   code=${PIPESTATUS[0]}
+  exit_code="$code"
   set -e
   read -r outcome phase < <(cli thin-outcome "$code" "$work" | node -e 'const o=JSON.parse(require("node:fs").readFileSync(0,"utf8")); console.log(o.outcome, o.phase || "-")')
   [[ "$phase" == "-" ]] && phase=""

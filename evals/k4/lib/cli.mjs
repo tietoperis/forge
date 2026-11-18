@@ -32,9 +32,10 @@ switch (cmd) {
   }
   case "thin-outcome": {
     const [code, work] = args;
+    // code "-" = unknown (--score-only): classify from the state file alone
     const stateFile = join(work, ".forge", "state.json");
     const phase = existsSync(stateFile) ? readJson(stateFile).phase : null;
-    console.log(JSON.stringify({ outcome: classifyThin(Number(code), phase), phase }));
+    console.log(JSON.stringify({ outcome: classifyThin(code === "-" ? null : Number(code), phase), phase }));
     break;
   }
   case "check-retry": {
@@ -73,6 +74,8 @@ function buildMeta(a) {
     outcome: a.outcome, scored: false,
     startedAt: a.startedAt, finishedAt: a.finishedAt, durationS: a.durationS,
     forge: { commit: a.forgeCommit, dirty: a.forgeDirty === "1" },
+    ...(a.scoredWithCommit ? { scoredWith: { commit: a.scoredWithCommit, at: new Date().toISOString() } } : {}),
+    ...(a.exitCode ? { exitCode: Number(a.exitCode) } : {}),
     claudeCode: a.claudeCodeVersion,
     paths: { work: a.work, log: a.logDir },
     input: Object.fromEntries((a.inputFiles ?? []).map((f) => [f, sha256(f)])),

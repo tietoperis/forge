@@ -32,16 +32,22 @@ export function classifyTurn(result, stderr = "") {
   return "done";
 }
 
-/** Outcome of a thin-version run from its exit code and the final phase in .forge/state.json. */
+/**
+ * Outcome of a thin-version run from the final phase in .forge/state.json (thin/run.mjs):
+ * DONE (exit 0), DONE_WITH_OPEN_ISSUES (exit 1: acceptance or review still failing after the
+ * IMPROVE rounds), STOPPED and AWAITING_USER (exit 3: a step failed or a task ran out of
+ * attempts) and PAUSED_LIMIT (exit 3). The exit code is only checked for consistency, so that
+ * --score-only can classify a finished run from its state file alone (exitCode null).
+ */
 export function classifyThin(exitCode, phase) {
-  if (exitCode === 0 && phase === "DONE") return "done";
-  if (exitCode === 3 && phase === "PAUSED_LIMIT") return "paused_limit";
-  if (exitCode === 3 && phase === "STOPPED") return "stopped";
-  return "error";
+  const expected = { DONE: [0, "done"], DONE_WITH_OPEN_ISSUES: [1, "open_issues"], STOPPED: [3, "stopped"], AWAITING_USER: [3, "stopped"], PAUSED_LIMIT: [3, "paused_limit"] }[phase];
+  if (!expected) return "error";
+  if (exitCode !== null && exitCode !== undefined && exitCode !== expected[0]) return "error";
+  return expected[1];
 }
 
 /** Outcomes that are valid results and are scored; the others are rerun with --retry. */
-export const SCORED_OUTCOMES = new Set(["done", "stopped"]);
+export const SCORED_OUTCOMES = new Set(["done", "open_issues", "stopped"]);
 
 const START_FAILURE_RE = /ECONNREFUSED|ENOENT|EADDRINUSE|did not become ready|timed? ?out waiting|not found|cannot find module|exited with code|spawn|socket hang up|No such file/i;
 
@@ -116,6 +122,7 @@ export function summarize(metas) {
       interfaceErrors: runs.length - functional.length,
       functionalMedian: median(functional), functionalRange: range(functional),
       stopped: runs.filter((m) => m.outcome === "stopped").length,
+      openIssues: runs.filter((m) => m.outcome === "open_issues").length,
     });
   }
   const comparisons = [];
@@ -138,11 +145,11 @@ export function summaryMarkdown({ rows, comparisons }, generatedAt) {
     "# K4: yhteenveto", "",
     `Generoitu ${generatedAt} komennolla \`node evals/k4/summarize.mjs\`. Mittari: piilotetun sarjan läpäisyaste (\`totals.passRate\`).`, "",
     "## Haaroittain ja speksikohtaisesti", "",
-    "| Speksi | Haara | Ajoja | Mediaani | Vaihteluväli | Rajapintavirheitä | Mediaani ilman rajapintavirheitä | Vaihteluväli ilman | Pysähtyneitä (C) |",
+    "| Speksi | Haara | Ajoja | Mediaani | Vaihteluväli | Rajapintavirheitä | Mediaani ilman rajapintavirheitä | Vaihteluväli ilman | C: avoimia löydöksiä / pysähtyi |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const r of rows) {
-    out.push(`| ${r.spec} | ${r.branch} | ${r.n} | ${pct(r.median)} | ${rng(r.range)} | ${r.interfaceErrors} | ${pct(r.functionalMedian)} | ${rng(r.functionalRange)} | ${r.branch === "C" ? r.stopped : "–"} |`);
+    out.push(`| ${r.spec} | ${r.branch} | ${r.n} | ${pct(r.median)} | ${rng(r.range)} | ${r.interfaceErrors} | ${pct(r.functionalMedian)} | ${rng(r.functionalRange)} | ${r.branch === "C" ? `${r.openIssues} / ${r.stopped}` : "–"} |`);
   }
   out.push("", "## Erot", "", "Ero on tulos vain, jos se on suurempi kuin kummankin haaran oma vaihteluväli (CLAUDE.md, eval-säännöt).", "",
     "| Speksi | Vertailu | Mediaanien ero | Suurempi vaihteluväli | Tulos? |", "| --- | --- | --- | --- | --- |");

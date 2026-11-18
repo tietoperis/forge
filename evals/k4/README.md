@@ -54,10 +54,13 @@ Koko matriisi vie noin 6–9 tuntia ja todennäköisesti satojatuhansia tai yli 
 
 | Tulos (`meta.outcome`) | Merkitys | Toimenpide |
 | --- | --- | --- |
-| `done` | ajo valmis | pisteytetty |
-| `stopped` | C pysähtyi (yritykset tai agenttiajot loppuivat, virheellinen tuloste) | pisteytetty sellaisenaan; se on validi tulos |
+| `done` | ajo valmis (C: tila `DONE`) | pisteytetty |
+| `open_issues` | C valmis, mutta hyväksymistestit tai review jäivät auki IMPROVE-kierrosten jälkeen (tila `DONE_WITH_OPEN_ISSUES`, exit 1) | pisteytetty; validi tulos |
+| `stopped` | C pysähtyi: tehtävän yritykset loppuivat (`AWAITING_USER`) tai vaihe epäonnistui, esim. agenttiajot loppuivat tai tuloste oli virheellinen (`STOPPED`) | pisteytetty sellaisenaan; validi tulos |
 | `paused_limit` | käyttöraja (C: exit 3 ja `PAUSED_LIMIT`; A/B: rajavirhe), `run.sh` palauttaa exit 3 | odota rajan nollautumista ja aja `--retry` |
 | `error` | infra- tai muu virhe | katso loki ja aja `--retry` |
+
+`--score-only` säilyttää ajon oman commitin, ajan ja exit-koodin ja luokittelee C:n uudelleen sen `state.json`:sta. Jos pisteyttävä commit on eri kuin ajon commit, se kirjataan kenttään `scoredWith`.
 
 `--retry` siirtää edellisen yrityksen työkansion nimellä `<solu>.aborted-<aika>` ja tulokset kansioon `evals/results/k4/aborted/`. Pisteytettyä solua ei ajeta uudelleen. Ohut versio ei osaa jatkaa keskeytyksestä (v0.3), joten toisto ajetaan aina alusta.
 

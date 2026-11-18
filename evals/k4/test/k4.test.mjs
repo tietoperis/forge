@@ -24,9 +24,14 @@ test("question and limit detection", () => {
   assert.equal(classifyTurn({ is_error: true, subtype: "error_max_turns" }), "error");
   assert.equal(classifyTurn({ is_error: false, result: "ok" }), "done");
   assert.equal(classifyThin(0, "DONE"), "done");
+  assert.equal(classifyThin(1, "DONE_WITH_OPEN_ISSUES"), "open_issues");
   assert.equal(classifyThin(3, "PAUSED_LIMIT"), "paused_limit");
   assert.equal(classifyThin(3, "STOPPED"), "stopped");
+  assert.equal(classifyThin(3, "AWAITING_USER"), "stopped");
+  assert.equal(classifyThin(null, "DONE_WITH_OPEN_ISSUES"), "open_issues");
   assert.equal(classifyThin(1, null), "error");
+  assert.equal(classifyThin(137, "BUILD"), "error");
+  assert.equal(classifyThin(0, "DONE_WITH_OPEN_ISSUES"), "error");
 });
 
 test("interface check separates setup and start-up failures from functional ones", () => {
@@ -112,7 +117,7 @@ if (args.includes("/forge/thin/run.mjs")) {
   if (process.env.STUB_THIN_SPEC !== "0") fs.writeFileSync(path.join(forge, "spec.md"), "# Spec from C intake\\n");
   fs.writeFileSync(path.join(forge, "run.json"), JSON.stringify({ forgeVersion: "0.0.0-thin", promptVersions: { constitution: "0.0.1" }, flags: { critic: true } }));
   fs.writeFileSync(path.join(forge, "report.md"), "## Usage\\n\\n| 1 | implementer-T-1 | claude-sonnet-5-5 | 3 | 60 | 700 |\\n");
-  process.exit(phase === "DONE" ? 0 : 3);
+  process.exit(phase === "DONE" ? 0 : phase === "DONE_WITH_OPEN_ISSUES" ? 1 : 3);
 }
 const p = args.indexOf("-p");
 if (p >= 0) {
@@ -215,6 +220,29 @@ test("run.sh: a stopped C run is scored; without spec.md B stays blocked", () =>
   const m = s.meta("library-api", "C-1");
   assert.deepEqual([m.outcome, m.scored, m.score.passRate, m.cSpecAvailable, m.finalPhase], ["stopped", true, 0, false, "STOPPED"]);
   assert.match(s.run(["B", "library-api", "1"]).out, /spec false/);
+});
+
+test("run.sh: C with open issues is scored and feeds B; an old error verdict is fixed by --score-only", () => {
+  const s = sandbox();
+  const c = s.run(["C", "cli-bank", "2"], { STUB_THIN_PHASE: "DONE_WITH_OPEN_ISSUES" });
+  assert.equal(c.code, 0, c.out);
+  const m = s.meta("cli-bank", "C-2");
+  assert.deepEqual([m.outcome, m.scored, m.exitCode, m.finalPhase, m.cSpecAvailable], ["open_issues", true, 1, "DONE_WITH_OPEN_ISSUES", true]);
+  assert.equal(s.run(["B", "cli-bank", "2"]).code, 0);
+
+  // A run classified as "error" by an older classifier: --score-only reclassifies it from state.json
+  // and keeps the run's own commit.
+  const file = join(s.dir, "results", "cli-bank", "C-2", "meta.json");
+  writeFileSync(file, JSON.stringify({ ...m, outcome: "error", scored: false, score: undefined, exitCode: undefined, forge: { commit: "0".repeat(40), dirty: false } }));
+  const r = s.run(["C", "cli-bank", "2", "--score-only"]);
+  assert.equal(r.code, 0, r.out);
+  const fixed = s.meta("cli-bank", "C-2");
+  assert.deepEqual([fixed.outcome, fixed.scored, fixed.forge.commit], ["open_issues", true, "0".repeat(40)]);
+  assert.match(fixed.scoredWith.commit, /^[0-9a-f]{40}$/);
+
+  const a = s.run(["C", "cli-bank", "3"], { STUB_THIN_PHASE: "AWAITING_USER" });
+  assert.equal(a.code, 0, a.out);
+  assert.equal(s.meta("cli-bank", "C-3").outcome, "stopped");
 });
 
 test("run.sh: --dry-run makes no docker calls and writes nothing", () => {
