@@ -4,7 +4,7 @@
 
 - **Versio:** v0.0 (havainnot ja ohut versio, ei Engineä)
 - **Valmiit virstanpylväät:** K1, K2, K3
-- **Käynnissä:** K4 (kolmen haaran vertailu: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). Osa 1 (cli-bank, 9/27 ajoa) on ajettu 2026-11-18, ja osat 2–4 ovat ajamatta (ks. `evals/k4/README.md` ja `evals/results/k4/README.md`). K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
+- **Käynnissä:** K4 (kolmen haaran vertailu: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). Valmiina on 22/27 ajoa: cli-bank ja library-api kokonaan, task-flow osittain (tilanne 2026-11-19) (ks. `evals/k4/README.md` ja `evals/results/k4/README.md`). K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
 
 ## K4: kolmen haaran vertailu (käynnissä)
 
@@ -21,7 +21,10 @@
 | Ajosuunnitelma | hyväksytty | `evals/k4/README.md`: järjestys, neljä osaa, kesto, keskeytykset |
 | Osa 1: cli-bank, 9 ajoa | **valmis 2026-11-18** | `evals/results/k4/README.md`, `summary.md`: mediaani A 82,9 %, B 100 %, C 97,1 %. B vs. A +17,1 pp on tulos, C vs. B −2,9 pp ei ole tulos (vaihteluväli 11,4 pp). Rajapintavirheitä 0 |
 | Ohuen version korjaus osan 1 havaintojen perusteella (0.0.1-thin) | **valmis 2026-11-18** | ks. alla "Prosessikorjaus 0.0.1-thin" |
-| Osat 2–4: library-api ja task-flow (18 ajoa), yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | ajetaan versiolla 0.0.1-thin |
+| Osa 2: library-api, 9 ajoa (0.0.1-thin) | **valmis 2026-11-19** | mediaani A 96,8 %, B 100 %, C 100 %. Yksikään ero ei ole tulos, koska kaikki haarat ovat lähellä kattoa. C-3 ja B-3 ajettiin uudelleen, koska C-3 oli pysähtynyt käyttörajaan |
+| Osat 3–4: task-flow, 9 ajoa (0.0.1-thin) | **kesken 2026-11-19 16.15** | Valmiina A-1–A-3 (mediaani 84,6 %, vaihteluväli 79,5–84,6 %) ja C-1 (100 %). C-2, C-3 ja B-1–B-3 ovat ajossa: silmukka ajaa ne ja odottaa käyttörajan yli (`~/forge-runs/k4/auto-logs`) |
+| Yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | |
+| `thin/`-bugi (korjataan omassa sessiossaan) | avoin | `thin/lib/agent.mjs` ei tunnista viestiä "You've hit your session limit" rajavirheeksi, vaan ajo päätyy tilaan STOPPED. K4-työkalu kiertää tämän lukemalla pysähdyksen syyn (`evals/k4/lib/k4.mjs`) |
 
 **Osan 1 havainnot (yksityiskohdat: `evals/results/k4/README.md`)**
 
@@ -185,7 +188,7 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
 
 ## Avoimet asiat
 
-- **K4:n ajot:** osa 1 (cli-bank) on valmis. Tekemättä ovat osat 2–4 (18 ajoa), yhteenveto, `evals/mechanisms.md` ja päätös. Ohje on tiedostossa `evals/k4/README.md`, ja tilan näkee komennolla `node evals/k4/status.mjs`.
+- **K4:n ajot:** cli-bank ja library-api ovat valmiit, task-flow'sta puuttuu 5 ajoa. Tekemättä ovat myös yhteenveto, `evals/mechanisms.md` ja päätös. Ohje on tiedostossa `evals/k4/README.md`, ja tilan näkee komennolla `node evals/k4/status.mjs`.
 - **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). *Hoidettu ajoskriptissä:* `evals/k4/run.sh` tunnistaa tilanteen (exit 3), ja toisto ajetaan alusta `--retry`-lipulla. Agenttiajojen katto skaalautuu 2026-11-18 alkaen tehtävien määrän mukaan (0.0.1-thin, `base` 20 + 3 per tehtävä, enintään 60).
 - **Piilotettujen sarjojen muutokset:** käyttäjä tarkisti sarjat 2026-11-17. Ensimmäisen K4-ajon jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
 - **Rajapinnan noudattaminen K4:ssä:** K1:n tuotokset saivat 0 pistettä, koska rajapintaa ei ollut annettu. K4:ssä jokainen haara saa `interface.md`:n. Jos haara silti rikkoo rajapinnan, tulos on 0, ja se on kirjattava erikseen, jotta rajapintavirhettä ei tulkita toiminnalliseksi virheeksi.
