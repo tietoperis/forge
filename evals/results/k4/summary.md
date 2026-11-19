@@ -1,6 +1,6 @@
 # K4: yhteenveto
 
-Generoitu 2026-11-18T17:30:24.742Z komennolla `node evals/k4/summarize.mjs`. Mittari: piilotetun sarjan läpäisyaste (`totals.passRate`).
+Generoitu 2026-11-19T14:20:05.432Z komennolla `node evals/k4/summarize.mjs`. Mittari: piilotetun sarjan läpäisyaste (`totals.passRate`).
 
 ## Haaroittain ja speksikohtaisesti
 
@@ -10,11 +10,11 @@ Generoitu 2026-11-18T17:30:24.742Z komennolla `node evals/k4/summarize.mjs`. Mit
 | cli-bank | B | 3 | 100.0 % | 88.6 %–100.0 % | 0 | 100.0 % | 88.6 %–100.0 % | – |
 | cli-bank | C | 3 | 97.1 % | 88.6 %–100.0 % | 0 | 97.1 % | 88.6 %–100.0 % | 3 / 0 |
 | library-api | A | 3 | 96.8 % | 93.5 %–96.8 % | 0 | 96.8 % | 93.5 %–96.8 % | – |
-| library-api | B | 2 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | – |
-| library-api | C | 3 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | 0 / 1 |
-| task-flow | A | 0 | – | – | 0 | – | – | – |
+| library-api | B | 3 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | – |
+| library-api | C | 3 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | 0 / 0 |
+| task-flow | A | 3 | 84.6 % | 79.5 %–84.6 % | 0 | 84.6 % | 79.5 %–84.6 % | – |
 | task-flow | B | 0 | – | – | 0 | – | – | – |
-| task-flow | C | 0 | – | – | 0 | – | – | 0 / 0 |
+| task-flow | C | 1 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | 0 / 0 |
 
 ## Erot
 
@@ -30,4 +30,4 @@ Ero on tulos vain, jos se on suurempi kuin kummankin haaran oma vaihteluväli (C
 | library-api | C vs. A | +3.2 pp | 3.2 pp | ei |
 | task-flow | B vs. A | – | – | ei dataa |
 | task-flow | C vs. B | – | – | ei dataa |
-| task-flow | C vs. A | – | – | ei dataa |
+| task-flow | C vs. A | +15.4 pp | 5.1 pp | kyllä |

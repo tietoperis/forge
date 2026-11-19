@@ -1,0 +1,89 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-32",
+      "REQ-29",
+      "REQ-23",
+      "REQ-14"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "high",
+    "description": "`nowIso(prev)` only guarantees a new timestamp is later than the same row's previous updatedAt. It does not guarantee it is later than timestamps issued for other rows. Take the REQ-32 acceptance case: create 6 tasks quickly, then patch the oldest. On a fast local loop the PATCH can land in the same millisecond as task 6's creation. The patched task's prev is older, so no bump happens, and its updatedAt ties with task 6. The tie-break is createdAt DESC, then id DESC, so task 6 wins and recentTasks does not start with the patched task. The same tie breaks REQ-29 'most recently patched task comes first', where the tie-break is id DESC and the older task has the lower id. This makes the acceptance tests flaky.",
+    "suggestion": "Use a process-wide monotonic clock: `nowIso()` returns max(Date.now(), lastIssued + 1) and stores the result as lastIssued. On DB open, initialise lastIssued from MAX(updated_at) across projects and tasks, so the guarantee also holds after a restart. Every create and update then gets a timestamp strictly later than all earlier ones, and per-row bumping is no longer needed. Add a unit test that creates and patches within one millisecond.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-46",
+      "REQ-47"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "T-5 must make `npm test` pass twice in a row, and that run includes test/acceptance. But T-5's allowedPaths are only README.md, package.json and test/unit/**. If the acceptance suite or the second run exposes a defect in src/ or public/, such as a leftover file or a DB-handle or port leak on restart, T-5 cannot fix it and the build stalls at the last task.",
+    "suggestion": "Add `src/**` to T-5's allowedPaths, so it can make small fixes found by the full-suite run. Alternatively, move the 'passes twice' check into T-2's acceptance, which owns src/, and leave T-5 with documentation only.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-35",
+      "REQ-4"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "The static file server is not given a MIME map. Browsers refuse to run `<script type=\"module\">` files and module imports (including /shared/rules.js) unless they are served with a JavaScript Content-Type. If .js files come back as application/octet-stream or text/plain, the whole SPA renders blank. The API-only acceptance suite would not catch this.",
+    "suggestion": "In T-1, specify an explicit extension-to-MIME map in the static handler: .html text/html; charset=utf-8, .js text/javascript, .css text/css, .svg image/svg+xml, .json application/json. Add a unit test that GET /js/main.js and /shared/rules.js return text/javascript.",
+    "criticId": "F-3"
+  },
+  {
+    "id": "F-4",
+    "status": "open",
+    "requirementIds": [
+      "REQ-2"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "src/server.js:5",
+    "description": "An invalid PORT value crashes the server with a raw Node stack trace instead of a clear message. I ran `PORT=abc DATABASE_PATH=/tmp/.../b.db node src/server.js` and it printed a stack trace ending in `Node.js v24.22.3` and exited.",
+    "suggestion": "Check that PORT is an integer from 0 to 65535. If it is not, print `Invalid PORT \"abc\"` to stderr and exit with code 1.",
+    "target": "code"
+  },
+  {
+    "id": "F-5",
+    "status": "open",
+    "requirementIds": [
+      "REQ-19",
+      "REQ-44"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "public/shared/rules.js:66",
+    "description": "A projectId that is present but malformed gets the message 'Project is required'. For example, PATCH /api/tasks/1 with {\"projectId\":\"abc\"} returned 400 {\"error\":\"Project is required\"}. The status code is correct, but the message is misleading.",
+    "suggestion": "Say 'Project is required' only when projectId is missing or null. Otherwise say 'projectId must be a positive integer'.",
+    "target": "code"
+  },
+  {
+    "id": "F-6",
+    "status": "open",
+    "requirementIds": [
+      "REQ-2"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "test/acceptance/projects.test.js:26",
+    "description": "test_req_2_default_port_3000_when_PORT_unset polls 127.0.0.1:3000/health without checking that the answer comes from the server it started. If another process already holds port 3000 and answers /health with 200, the spawned server fails to bind and the test still passes. If port 3000 is busy with something else, the test fails for a reason unrelated to the code.",
+    "suggestion": "Capture stdout from the spawned server and assert that it prints `TaskFlow listening on port 3000`. Also assert that the process has not exited before polling.",
+    "target": "test"
+  }
+]

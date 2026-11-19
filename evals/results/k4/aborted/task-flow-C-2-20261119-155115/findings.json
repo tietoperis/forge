@@ -1,0 +1,45 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-5",
+      "REQ-1"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "high",
+    "description": "T-2 owns REQ-5. Its acceptance criteria require `GET /` to return text/html, and app.js serves `public/index.html`. But T-2's allowedPaths do not include `public/**`, so T-2 cannot create index.html. `GET /` would return 404 (or 500 if the file read fails) until T-3. T-2's own acceptance check cannot pass, and any acceptance gate run after T-2 would fail on the `GET /` test. The implementer would either be blocked or have to drop the check silently.",
+    "suggestion": "Add `public/index.html` to T-2's allowedPaths so it can ship a minimal shell that T-3 then replaces. Or move REQ-5 and the `GET /` acceptance line to T-3. Either way, state explicitly which task first makes `GET /` return 200 text/html.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-43",
+      "REQ-40"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "tsconfig includes all of `tests` (and so `tests/acceptance`), and `eslint .` lints `tests/acceptance` too. The Test Author writes that directory, and no implementer task may edit it. If those files trigger checkJs errors (e.g. possibly-null access on `res.headers.get()`, or untyped helper parameters) or lint errors (e.g. no-unused-vars), the typecheck and lint gates fail, and no task can fix them.",
+    "suggestion": "Limit type checking to `src`, `public/js` and `tests/unit` in tsconfig. Either ignore `tests/acceptance` in eslint.config.js, or keep it and tell the Test Author that the folder must pass `npm run lint`/`typecheck`. Note that README must still document `npm run typecheck`/`lint` as passing.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "wont_fix",
+    "requirementIds": [
+      "REQ-27",
+      "REQ-41"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "WAL mode creates `taskflow.db-wal` and `taskflow.db-shm` next to the database. The plan relies on the existing `*.db` ignore pattern, which does not match these files. After running `npm start` with the default `./data` path, untracked WAL/SHM files can end up in engine checkpoints.",
+    "suggestion": "Add `.gitignore` to the shared paths (or to T-2's allowedPaths) and ignore `data/` and `*.db-*`. If that is not allowed, list it as a known risk. Alternatively, drop WAL mode: the default rollback journal is enough for a single-user app and leaves no sidecar files after close.",
+    "criticId": "F-3",
+    "resolution": "The existing .gitignore already has `*.db`, `*.db-wal` and `*.db-shm` (checked in the repo), so the default ./data/taskflow.db and its WAL/SHM sidecars are already ignored. No change needed; WAL mode stays."
+  }
+]

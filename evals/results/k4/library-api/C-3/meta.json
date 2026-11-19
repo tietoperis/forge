@@ -2,16 +2,16 @@
   "branch": "C",
   "spec": "library-api",
   "rep": 3,
-  "outcome": "stopped",
+  "outcome": "done",
   "scored": true,
-  "startedAt": "2026-11-18T17:21:11Z",
-  "finishedAt": "2026-11-18T17:29:45Z",
-  "durationS": "514",
+  "startedAt": "2026-11-19T08:58:15Z",
+  "finishedAt": "2026-11-19T09:07:42Z",
+  "durationS": "567",
   "forge": {
-    "commit": "47552a4d47a5d609c7835bd84abd244f8d238e7f",
+    "commit": "de4274f57fc0737707ee18bd5513dd7b48a3aca0",
     "dirty": false
   },
-  "exitCode": 3,
+  "exitCode": 0,
   "claudeCode": "2.1.311 (Claude Code)",
   "paths": {
     "work": "/Users/einoperamaa/forge-runs/k4/library-api/C-3/work",
@@ -59,6 +59,9 @@
     ],
     "implementer": [
       "claude-sonnet-5-5"
+    ],
+    "reviewer": [
+      "claude-opus-5-5"
     ]
   },
   "flags": {
@@ -85,11 +88,11 @@
       "reviewer": 50
     }
   },
-  "finalPhase": "STOPPED",
+  "finalPhase": "DONE",
   "usage": {
-    "agentRuns": 10,
-    "agentTimeS": 510,
-    "outputTokens": 66811
+    "agentRuns": 12,
+    "agentTimeS": 551,
+    "outputTokens": 68068
   },
   "cSpecAvailable": true,
   "score": {

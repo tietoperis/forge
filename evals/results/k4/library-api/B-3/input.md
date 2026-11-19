@@ -1,50 +1,59 @@
-We are building a REST API for a small library that manages books, members and loans. A member can have at most three active loans at once. A book can be on active loan to only one member at a time. Returning a book records the server's current UTC time. The stack is Node.js 24, TypeScript and SQLite, as fixed by `interface.md`. The project includes input validation, automated tests and a README.
+We are building a REST API for a small library, which manages books, members and loans in SQLite. It enforces two rules: a member can have at most three unreturned loans, and a book can be on loan to only one member at a time. Returning a book records the return date. The stack is TypeScript on Node.js 24 and follows the attached interface contract. It ships with input validation, automated tests and a README.
 
-We are not building authentication, due dates or fines, pagination, update endpoints (PUT/PATCH) or a UI.
+We are not building authentication, update (PUT/PATCH) endpoints, due dates, fines, reservations, renewals, pagination or a UI.
 
-We assume the following. Ids are positive integers returned as JSON numbers. A malformed id in the path is treated like an unknown id (404). Validation runs before existence checks (400, then 404, then 409). Tests run with `npm test` against a temporary database.
+We assume:
+- ids are integers assigned by SQLite, returned as JSON numbers and never reused;
+- the server sets timestamps;
+- error bodies are `{"error": "<message>"}`;
+- the answers to Q6 and Q7 are the suggested ones (see Query parameters and Ids).
 
 ## Size profile
-M: a public HTTP API with three resources, business rules and SQLite persistence, but no UI.
+M. This is a public HTTP API with three related resources, business rules and an SQLite database, but no UI.
 
 ## Start-up and conventions
-- The service is started with `npm install`, then `npm run build` if the script exists, then `npm start`.
-- `PORT` sets the port (default 3000). `DATABASE_PATH` sets the database file; the file and schema are created if missing.
+- Prepared and started with `npm install`, `npm run build` (if the script exists) and `npm start`.
+- `PORT` sets the port (default 3000). `DATABASE_PATH` sets the SQLite file; the file and its schema are created if missing, and data survives restarts.
 - `GET /health` returns 200 once the service is ready.
-- Bodies are JSON. Timestamps are ISO 8601 UTC.
-- Errors use 400, 404 or 409 with a JSON body that has an `error` field.
+- Bodies are JSON. Timestamps are ISO 8601 UTC with milliseconds.
+- Errors are 400 (invalid input), 404 (unknown resource in the path or body) or 409 (conflict), each with an `error` field.
+- Checks run in this order: 400, then 404, then 409.
 
 ## Books
-- Endpoints: create, list, get, delete.
-- `title` and `author` are required strings that must be non-empty after trimming. They are stored trimmed.
-- `isbn` is optional. If given, it must be a valid ISBN-10 or ISBN-13, with hyphens or spaces allowed, and the check digit is verified. It is stored as sent. Copies may share an ISBN. When absent, `isbn` is `null`.
-- A book with an active loan cannot be deleted (409). A book whose loans are all returned can be deleted (204), and its loan records remain.
+- Each book record is one physical copy. Several records may share an ISBN.
+- `title` and `author` are required strings that are not empty after trimming.
+- `isbn` is optional. If given, it must be a valid ISBN-10 or ISBN-13 with a correct check digit. Hyphens and spaces are allowed.
+- A book with an unreturned loan cannot be deleted (409).
 
 ## Members
-- Endpoints: create, list, get, delete.
-- `name` is a required string, non-empty after trimming.
-- `email` is required, must look like an email address, and is unique when compared case-insensitively. A duplicate is 409.
-- Deleting a member follows the same rules as deleting a book.
+- `name` is a required string that is not empty after trimming.
+- `email` is required and must look like an email address. It is unique, compared case-insensitively; a duplicate gives 409.
+- A member with an unreturned loan cannot be deleted (409).
 
 ## Loans
-- `POST /loans` with `bookId` and `memberId` creates a loan.
-  - Wrong or missing types are 400 and are not converted.
-  - An unknown book or member is 404.
-  - A book already on loan, or a member who already has 3 active loans, is 409.
-- `loanedAt` is set by the server.
-- `POST /loans/{id}/return` sets `returnedAt` to the server's current time.
-  - An already-returned loan is 409.
-  - An unknown loan is 404.
-- `GET /loans` supports `memberId` and `active` filters. An unknown `memberId` is 404. `active=true` returns open loans, `active=false` returns returned loans, and any other value is 400.
+- The book and member must exist (404).
+- If the book is already on loan to anyone, including the same member, the request gives 409.
+- If the member already has 3 unreturned loans, the request gives 409.
+- When both conflict rules apply, either 409 is acceptable. Which one is reported is not specified.
+- Returning a loan sets `returnedAt` to the current time. Returning it again gives 409; an unknown loan gives 404.
+- Loan records stay after their book or member has been deleted.
 
 ## Validation
-- A body that is not valid JSON or not a JSON object is 400.
-- Wrong types are 400 and never converted.
+- Wrong types give 400 and are never converted. For example, `"title": 5` and `"bookId": true` are rejected, and so is `"bookId": "1"`.
+- Invalid JSON and bodies that are not objects give 400.
 - Unknown fields are ignored.
 
-## Deliverables
-- Automated tests run with `npm test`.
-- A README covers install, build, start, environment variables and testing.
+## Query parameters (assumption, Q6)
+- `GET /loans?memberId=` with an unknown id returns 200 and `[]`. A memberId that is not an integer gives 400.
+- `active=true` returns only unreturned loans and `active=false` returns only returned loans. Any other value gives 400.
+- `memberId` and `active` can be combined.
+
+## Ids (assumption, Q7)
+- A path id that is not well-formed, such as `/books/abc`, returns 404, the same as an id that does not exist.
+
+## Delivery
+- `npm test` runs the automated tests against a temporary database.
+- The README explains install, build, start, environment variables and tests.
 
 ---
 

@@ -1,0 +1,530 @@
+[
+  {
+    "id": "REQ-1",
+    "text": "The project root has a package.json. The app is prepared and started with `npm install`, then `npm run build` (only if a build script is defined), then `npm start`. `npm start` runs a single Node.js 24 process that serves both the UI and the API on one port.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "On a clean checkout, `npm install` followed by `npm start` (plus `npm run build` if defined) starts a server.",
+      "GET / and GET /api/projects are answered on the same port by the same process."
+    ]
+  },
+  {
+    "id": "REQ-2",
+    "text": "The server listens on the PORT environment variable, defaulting to 3000.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With PORT=4123, GET http://localhost:4123/health returns 200.",
+      "With PORT unset, the server listens on 3000."
+    ]
+  },
+  {
+    "id": "REQ-3",
+    "text": "The SQLite database file is taken from DATABASE_PATH (default ./data/taskflow.db). If the file, its parent directory or the schema does not exist, they are created on start.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Starting with DATABASE_PATH=/tmp/x/new.db, where the file does not exist, creates the file, and GET /api/projects returns 200.",
+      "Starting again on the same file keeps the existing data."
+    ]
+  },
+  {
+    "id": "REQ-4",
+    "text": "GET /health returns 200 once the app is ready. GET / returns the UI as an HTML page with Content-Type text/html.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "GET /health returns 200.",
+      "The Content-Type of GET / starts with text/html."
+    ]
+  },
+  {
+    "id": "REQ-5",
+    "text": "API paths start with /api. Request and response bodies are JSON with Content-Type application/json. A malformed JSON body returns 400.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "The Content-Type of GET /api/tasks is application/json.",
+      "POST /api/projects with body `{bad` returns 400 with an error field."
+    ]
+  },
+  {
+    "id": "REQ-6",
+    "text": "Every error response uses status 400 (invalid input), 404 (a resource referenced in the path or body does not exist) or 409 (conflict with the current state). The JSON body has an `error` field that is a string or an object with a message.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "GET /api/projects/999999 returns 404 with body.error present.",
+      "Invalid input returns 400 with body.error present."
+    ]
+  },
+  {
+    "id": "REQ-7",
+    "text": "Ids are integers assigned by the application. A path id that does not exist or is not a well-formed id returns 404.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "POST returns a numeric id.",
+      "GET /api/tasks/abc returns 404.",
+      "GET /api/tasks/999999 returns 404."
+    ]
+  },
+  {
+    "id": "REQ-8",
+    "text": "createdAt and updatedAt are ISO 8601 UTC strings with milliseconds, for example 2026-11-17T08:00:00.000Z. Due dates are YYYY-MM-DD strings or null.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "createdAt matches /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.",
+      "dueDate is either null or matches /^\\d{4}-\\d{2}-\\d{2}$/."
+    ]
+  },
+  {
+    "id": "REQ-9",
+    "text": "POST /api/projects with {name, description?} creates a project and returns 201 with the project object. A project object has exactly these fields: id, name, description, createdAt, updatedAt, taskCount, completedCount, remainingCount, completionPercentage. description is '' when not given.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "POST {\"name\":\"Alpha\"} returns 201 with name 'Alpha', description '', taskCount 0, completedCount 0, remainingCount 0 and completionPercentage 0.",
+      "createdAt equals updatedAt at creation."
+    ]
+  },
+  {
+    "id": "REQ-10",
+    "text": "Project names are trimmed before validation and storage. The trimmed name must be a string of 1-100 characters, otherwise the request returns 400. Uniqueness is covered by REQ-11.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "{\"name\":\"  Beta  \"} is stored as 'Beta'.",
+      "name '', '   ', missing, null or 5 each return 400.",
+      "A name of 100 characters is accepted; 101 characters returns 400."
+    ]
+  },
+  {
+    "id": "REQ-11",
+    "text": "Project names are unique, ignoring case and leading/trailing whitespace. Creating a project, or renaming one, to a name that collides with another project returns 409.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "With 'Alpha' existing, POST {\"name\":\" alpha \"} returns 409.",
+      "PATCH project B to name 'ALPHA' returns 409.",
+      "PATCH project Alpha to name 'alpha' (itself) returns 200."
+    ]
+  },
+  {
+    "id": "REQ-12",
+    "text": "Project and task descriptions are optional strings of at most 2000 characters. A non-string description or one longer than 2000 characters returns 400.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "A description of 2000 characters is accepted; 2001 characters returns 400.",
+      "description: 5 returns 400."
+    ]
+  },
+  {
+    "id": "REQ-13",
+    "text": "GET /api/projects returns 200 with an array of all projects. GET /api/projects/{id} returns 200 with the project, or 404 if it does not exist.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "After creating 2 projects, the list contains both.",
+      "GET of a deleted id returns 404."
+    ]
+  },
+  {
+    "id": "REQ-14",
+    "text": "PATCH /api/projects/{id} updates only the fields sent (name, description), applies the same validation as on create, sets updatedAt to the current time and returns 200 with the project. An unknown id returns 404.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "PATCH {\"description\":\"x\"} leaves name unchanged, changes description, and updatedAt becomes later than before.",
+      "PATCH {\"name\":\"\"} returns 400.",
+      "PATCH on a missing id returns 404."
+    ]
+  },
+  {
+    "id": "REQ-15",
+    "text": "DELETE /api/projects/{id} deletes the project and all of its tasks in one transaction and returns 204. No orphaned tasks remain. An unknown id returns 404.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Given project P with 3 tasks, DELETE returns 204, then GET /api/tasks?projectId=P returns [] and GET for each former task id returns 404.",
+      "Dashboard taskCount drops by 3."
+    ]
+  },
+  {
+    "id": "REQ-16",
+    "text": "Project progress is computed from the stored tasks. taskCount is the number of the project's tasks. completedCount is the number with status done. remainingCount = taskCount - completedCount. completionPercentage = round(100 * completedCount / taskCount) as an integer, and 0 when taskCount is 0. All values stay accurate after any task create, update, move or delete.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "3 tasks with 1 done gives taskCount 3, completedCount 1, remainingCount 2, completionPercentage 33.",
+      "2 tasks with 1 done gives 50.",
+      "After the done task is deleted, the figures are recomputed."
+    ]
+  },
+  {
+    "id": "REQ-17",
+    "text": "POST /api/tasks with {title, projectId, description?, status?, priority?, dueDate?} creates a task and returns 201. A task object has exactly these fields: id, title, description, projectId, projectName, status, priority, dueDate, overdue, createdAt, updatedAt. Defaults: description '', status 'todo', priority 'medium', dueDate null.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "POST {\"title\":\"T\",\"projectId\":P} returns 201 with status 'todo', priority 'medium', dueDate null, overdue false, and projectName equal to the project's name."
+    ]
+  },
+  {
+    "id": "REQ-18",
+    "text": "Task titles are trimmed before validation and storage. The trimmed title must be a string of 1-150 characters, otherwise the request returns 400. Titles do not need to be unique.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "title '', '  ', missing or 7 each return 400.",
+      "150 characters is accepted; 151 returns 400.",
+      "Two tasks titled 'Same' are both created."
+    ]
+  },
+  {
+    "id": "REQ-19",
+    "text": "Every task must reference an existing project. On POST, a missing or non-id projectId returns 400. On POST or PATCH, a well-formed projectId of a project that does not exist returns 404. PATCH may move a task to another existing project.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "POST without projectId returns 400.",
+      "POST with projectId 999999 returns 404.",
+      "PATCH projectId to an existing project Q returns 200 with projectId Q and Q's projectName."
+    ]
+  },
+  {
+    "id": "REQ-20",
+    "text": "status must be one of 'todo', 'in_progress', 'done', and priority one of 'low', 'medium', 'high'. Any other value returns 400.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "status 'Done', 'blocked' or null each return 400.",
+      "priority 'urgent' returns 400.",
+      "Each valid value is accepted on POST and on PATCH."
+    ]
+  },
+  {
+    "id": "REQ-21",
+    "text": "dueDate must be null or a real calendar date in YYYY-MM-DD form; anything else returns 400. Dates in the past are allowed.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "'2026-02-30', '2026/01/01' and '2026-1-5' each return 400.",
+      "'2020-01-01' is accepted."
+    ]
+  },
+  {
+    "id": "REQ-22",
+    "text": "GET /api/tasks/{id} returns 200 with the task, or 404 if it does not exist.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "GET of an existing id returns the task with all its fields.",
+      "An unknown id returns 404."
+    ]
+  },
+  {
+    "id": "REQ-23",
+    "text": "PATCH /api/tasks/{id} updates only the fields present (any subset of the POST fields), validates them as on POST, sets updatedAt to the current time (createdAt is unchanged) and returns 200. dueDate: null removes the due date. An unknown id returns 404.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "PATCH {\"status\":\"done\"} changes only status, and updatedAt is later than before.",
+      "PATCH {\"dueDate\":null} yields dueDate null and overdue false.",
+      "PATCH {\"title\":\"\"} returns 400 and the stored task is unchanged."
+    ]
+  },
+  {
+    "id": "REQ-24",
+    "text": "DELETE /api/tasks/{id} deletes the task and returns 204. An unknown id returns 404. Dashboard and project statistics reflect the deletion immediately.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "After DELETE, GET of the task returns 404 and dashboard taskCount drops by 1."
+    ]
+  },
+  {
+    "id": "REQ-25",
+    "text": "A task is overdue exactly when its dueDate is not null, its dueDate is strictly before today's calendar date in the Europe/Helsinki timezone, and its status is not 'done'. The `overdue` field and all overdue counts use this rule.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "dueDate yesterday (Helsinki), status todo: overdue true.",
+      "dueDate yesterday, status done: overdue false.",
+      "dueDate today (Helsinki): overdue false.",
+      "dueDate null: overdue false."
+    ]
+  },
+  {
+    "id": "REQ-26",
+    "text": "GET /api/tasks returns 200 with an array of tasks. The optional query parameters search, projectId, status, priority, dueFrom, dueTo and sort are all applied together (AND).",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With tasks in projects A and B of various statuses, ?projectId=A&status=done&priority=high returns only A's done high-priority tasks."
+    ]
+  },
+  {
+    "id": "REQ-27",
+    "text": "`search` keeps tasks whose title contains the trimmed search text as a substring, ignoring case. Descriptions are not searched. An empty or whitespace-only search applies no filter.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "?search=REPORT matches 'Write report draft'.",
+      "?search=xyz with no matching title returns [].",
+      "?search= returns all tasks."
+    ]
+  },
+  {
+    "id": "REQ-28",
+    "text": "`dueFrom` and `dueTo` (YYYY-MM-DD, inclusive) keep tasks whose dueDate is on or after dueFrom and/or on or before dueTo. Either can be given alone. When either is given, tasks without a due date are excluded. If dueFrom is later than dueTo, the result is empty.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Tasks due 2026-01-01, 2026-01-15 and null: ?dueFrom=2026-01-01&dueTo=2026-01-01 returns only the first.",
+      "?dueTo=2026-01-31 returns the first two and excludes the null one."
+    ]
+  },
+  {
+    "id": "REQ-29",
+    "text": "Sorting is controlled by `sort`. createdAt sorts newest first. dueDate sorts earliest first, with tasks without a due date last. priority sorts high, then medium, then low. Without sort, tasks are ordered by updatedAt, newest first. Ties are broken by updatedAt descending, then id descending.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "?sort=priority gives all high before medium before low.",
+      "?sort=dueDate puts null due dates last.",
+      "With no sort, the most recently patched task comes first."
+    ]
+  },
+  {
+    "id": "REQ-30",
+    "text": "Invalid query parameter values on GET /api/tasks return 400. This covers a status or priority outside the allowed values, a sort other than createdAt, dueDate or priority, a dueFrom or dueTo that is not a valid YYYY-MM-DD date, and a projectId that is not a well-formed id. A well-formed projectId of a project that does not exist returns 200 with []. Unknown parameters are ignored.",
+    "kind": "functional",
+    "priority": "should",
+    "source": "answer",
+    "acceptance": [
+      "?status=foo returns 400.",
+      "?sort=title returns 400.",
+      "?dueFrom=2026-13-01 returns 400.",
+      "?projectId=999999 returns 200 [].",
+      "?foo=bar returns 200."
+    ]
+  },
+  {
+    "id": "REQ-31",
+    "text": "GET /api/dashboard returns 200 with these fields, all computed from stored data: projectCount, taskCount, completedCount (done), pendingCount (todo + in_progress), overdueCount (per REQ-25), recentTasks, byStatus {todo, in_progress, done} and byPriority {low, medium, high}.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Starting from a known state and adding 1 project with tasks todo/high (due yesterday), in_progress/low and done/medium (due yesterday), each count increases by exactly: projectCount +1, taskCount +3, completedCount +1, pendingCount +2, overdueCount +1, byStatus +1 each, byPriority +1 each.",
+      "pendingCount equals taskCount minus completedCount."
+    ]
+  },
+  {
+    "id": "REQ-32",
+    "text": "recentTasks holds at most 5 full task objects, ordered by updatedAt descending, then createdAt descending, then id descending.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "After 6 tasks are created and then the oldest one is patched, recentTasks has length 5 and starts with the patched task."
+    ]
+  },
+  {
+    "id": "REQ-33",
+    "text": "All projects and tasks are stored in the SQLite database and survive page refresh, navigation and restart of the server process. Browser memory or static mock data is never the primary store.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Create a project and a task, stop the server, start it again with the same DATABASE_PATH, and GET returns both unchanged.",
+      "A status change made from Kanban is still there after restart."
+    ]
+  },
+  {
+    "id": "REQ-34",
+    "text": "On start, if the database has never been seeded, the app inserts seed data once. The seed has at least 3 projects and at least 12 tasks, covering all statuses and all priorities. At least 2 tasks are not done and have due dates before the start date in Helsinki, so they are overdue. Some tasks have no due date. A marker records that seeding happened, so the seed is never inserted again, even after restarts or after the user deletes all data.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "First start on a new DATABASE_PATH: projectCount >= 3, taskCount >= 12, overdueCount >= 2, and at least one task with dueDate null.",
+      "Restart: counts are unchanged.",
+      "Delete all projects, then restart: projectCount stays 0."
+    ]
+  },
+  {
+    "id": "REQ-35",
+    "text": "The UI provides six working views: Dashboard, Projects, Project Details, Tasks, Kanban Board and Task Details. Desktop has persistent navigation and small screens have a mobile navigation pattern. Every primary navigation element and button performs its advertised action, and no primary feature is a placeholder.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Each nav item opens its view.",
+      "At a 375px viewport width, the navigation is reachable (e.g. via a menu toggle) and the content does not overflow horizontally."
+    ]
+  },
+  {
+    "id": "REQ-36",
+    "text": "The Dashboard view shows the counts from REQ-31, the recent tasks, and the distribution by status and by priority. It shows useful empty states when there are no projects or tasks.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With an empty database, the dashboard shows an empty state with a create-project action instead of blank widgets."
+    ]
+  },
+  {
+    "id": "REQ-37",
+    "text": "The Projects view lists projects with their task counts and supports create, edit and delete. Deleting requires an explicit confirmation dialog that states the project's tasks will also be deleted.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "The delete dialog text mentions the associated tasks.",
+      "Cancelling keeps the project.",
+      "Confirming removes it from the list."
+    ]
+  },
+  {
+    "id": "REQ-38",
+    "text": "The Project Details view shows the name, description, total, completed and remaining counts, completion percentage, and the project's tasks. It lets the user create a task that is preassigned to this project.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Creating a task from project P's view adds it to P's task list and updates the counts and percentage without a full reload."
+    ]
+  },
+  {
+    "id": "REQ-39",
+    "text": "The Tasks view offers search by title, filters for project, status, priority and due date (a range, mapped to dueFrom/dueTo), and sorting by created date, due date and priority. Filters combine, the list updates without a full page reload, and a control clears all active filters.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Typing in search narrows the list in place.",
+      "Clear filters restores the full list and resets the inputs."
+    ]
+  },
+  {
+    "id": "REQ-40",
+    "text": "The Kanban Board has Todo, In Progress and Done columns. Each card shows the title, project name, priority and due date (if set). Users can move tasks between columns by drag-and-drop and also by a keyboard-accessible control on each card. Changes are saved via the API.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Moving a card to Done via the card's status control sends a PATCH, and the card stays in Done after a page refresh."
+    ]
+  },
+  {
+    "id": "REQ-41",
+    "text": "The Task Details view shows all task fields and lets the user edit and delete the task. Deleting requires confirmation. The Task Details view, the task list and the Kanban cards let users change status directly.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Editing the title on the details view persists it and the new title is shown.",
+      "Delete asks for confirmation and then navigates away."
+    ]
+  },
+  {
+    "id": "REQ-42",
+    "text": "Overdue tasks are visibly marked (e.g. a badge or colour) wherever tasks are shown. Status and priority have distinct visual indicators.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "A seeded overdue task shows an 'Overdue' indicator in the Tasks view, Kanban and Task Details.",
+      "A done task with a past due date does not."
+    ]
+  },
+  {
+    "id": "REQ-43",
+    "text": "The UI shows loading states while fetching, empty states, error states on API failure, success feedback after mutations, and confirmation dialogs for destructive actions.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "A failed request shows an error message instead of a blank view.",
+      "Saving shows success feedback."
+    ]
+  },
+  {
+    "id": "REQ-44",
+    "text": "Forms validate on the client with the same rules as the server (required fields, max lengths, allowed values). They show inline feedback, use accessible labels, and display server-side errors such as the 409 duplicate name.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Submitting an empty project name shows an inline error without sending a request.",
+      "A duplicate name shows the server's conflict message."
+    ]
+  },
+  {
+    "id": "REQ-45",
+    "text": "The UI is responsive and SaaS-style: neutral backgrounds, consistent spacing, clear hierarchy, and accessible controls (keyboard operable, labelled).",
+    "kind": "non_functional",
+    "priority": "should",
+    "source": "prompt",
+    "acceptance": [
+      "All views are usable at 375px and 1280px widths.",
+      "All form inputs have associated labels."
+    ]
+  },
+  {
+    "id": "REQ-46",
+    "text": "An automated test suite runs with `npm test`. It uses temporary databases (never the default database file), creates and cleans up its own data, does not depend on the seed data, and is repeatable. It covers project CRUD and invalid names, task CRUD, invalid titles, project references, status and priority, dashboard statistics, completion percentage, the overdue rules, search, each filter and combined filters, Kanban status changes and their persistence, and survival of data across a backend restart.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "`npm test` passes twice in a row.",
+      "Tests set DATABASE_PATH to a temporary file.",
+      "A restart test stops and restarts the server on the same file and verifies the data."
+    ]
+  },
+  {
+    "id": "REQ-47",
+    "text": "The repository includes a README with setup, start and test instructions, the environment variables, and an explanation of the architectural decisions. Schema creation, migration or initialisation logic is part of the code.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Following the README on a clean machine with Node 24 starts the app."
+    ]
+  }
+]
