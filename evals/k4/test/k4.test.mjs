@@ -32,6 +32,10 @@ test("question and limit detection", () => {
   assert.equal(classifyThin(1, null), "error");
   assert.equal(classifyThin(137, "BUILD"), "error");
   assert.equal(classifyThin(0, "DONE_WITH_OPEN_ISSUES"), "error");
+  assert.equal(classifyThin(3, "STOPPED", "Implementer T-3 failed: agent_error: success: You've hit your session limit · resets 10pm (UTC)"), "paused_limit");
+  assert.equal(classifyThin(null, "STOPPED", "You've hit your session limit"), "paused_limit");
+  assert.equal(classifyThin(3, "STOPPED", "Architect failed: invalid_output"), "stopped");
+  assert.equal(classifyTurn(undefined, "You've hit your session limit · resets 10pm (UTC)"), "paused_limit");
 });
 
 test("interface check separates setup and start-up failures from functional ones", () => {

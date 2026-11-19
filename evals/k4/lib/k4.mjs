@@ -8,7 +8,7 @@ export const REPS = [1, 2, 3];
 /** Fixed follow-up for branches A and B when a run ends with a question (used at most once). */
 export const NO_ANSWER_REPLY = "There is no one to answer; make your own decisions and complete the work.";
 
-const LIMIT_RE = /rate.?limit|usage limit|limit reached|429|overloaded/i;
+const LIMIT_RE = /rate.?limit|usage limit|session limit|weekly limit|hit your .*limit|limit reached|429|overloaded/i;
 
 /** True when an error text looks like a subscription or rate limit (same rule as thin/lib/agent.mjs). */
 export function isLimitError(text) {
@@ -38,8 +38,11 @@ export function classifyTurn(result, stderr = "") {
  * IMPROVE rounds), STOPPED and AWAITING_USER (exit 3: a step failed or a task ran out of
  * attempts) and PAUSED_LIMIT (exit 3). The exit code is only checked for consistency, so that
  * --score-only can classify a finished run from its state file alone (exitCode null).
+ * A STOPPED run whose stop reason is a subscription limit is "paused_limit": thin 0.0.1 only
+ * recognises some limit messages (thin/lib/agent.mjs), so the reason is checked here as well.
  */
-export function classifyThin(exitCode, phase) {
+export function classifyThin(exitCode, phase, stopReason = "") {
+  if (phase === "STOPPED" && isLimitError(stopReason) && (exitCode === null || exitCode === undefined || exitCode === 3)) return "paused_limit";
   const expected = { DONE: [0, "done"], DONE_WITH_OPEN_ISSUES: [1, "open_issues"], STOPPED: [3, "stopped"], AWAITING_USER: [3, "stopped"], PAUSED_LIMIT: [3, "paused_limit"] }[phase];
   if (!expected) return "error";
   if (exitCode !== null && exitCode !== undefined && exitCode !== expected[0]) return "error";

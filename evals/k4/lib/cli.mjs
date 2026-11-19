@@ -35,7 +35,8 @@ switch (cmd) {
     // code "-" = unknown (--score-only): classify from the state file alone
     const stateFile = join(work, ".forge", "state.json");
     const phase = existsSync(stateFile) ? readJson(stateFile).phase : null;
-    console.log(JSON.stringify({ outcome: classifyThin(code === "-" ? null : Number(code), phase), phase }));
+    const stopped = readJsonl(join(work, ".forge", "log", "events.jsonl")).filter((e) => e.type === "run.stopped").at(-1);
+    console.log(JSON.stringify({ outcome: classifyThin(code === "-" ? null : Number(code), phase, stopped?.payload?.reason ?? ""), phase }));
     break;
   }
   case "check-retry": {
