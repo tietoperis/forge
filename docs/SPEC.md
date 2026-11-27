@@ -1,6 +1,6 @@
-# Forge — tekninen määrittely v1.1
+# Forge — tekninen määrittely v1.2
 
-Nov 16, 2026 · @Eino Perämaa · v1.1 päivittää v1:n arvioinnin perusteella, muutokset luvussa 20
+Nov 27, 2026 · @Eino Perämaa · v1.1 päivitti v1:n arvioinnin perusteella; v1.2 lisää dynaamisen orkestroinnin ja kevyemmän eval-käytännön. Muutokset luvussa 20
 
 ## 1. Tarkoitus ja periaatteet
 
@@ -24,15 +24,16 @@ Forge on henkilökohtainen, autonominen ohjelmistokehityksen harness, joka muutt
 **Suunnitteluperiaatteet**
 
 1. **Ohut ydin, paksu sisältö.** Infrastruktuuria vain sen verran kuin prosessi vaatii; arvo on prompteissa, porteissa ja tietomalleissa.
-2. **Prosessi on koodia.** Tilasiirtymät, riippuvuudet, budjetit, portit ja eskalointi toteutetaan TypeScriptillä. LLM tekee harkintaa vaativat työt, ei ohjausta.
+2. **Prosessi on koodia, työn rakenne on harkintaa.** Riippuvuuksien noudattaminen, ajoitus, samanaikaisuus, budjetit, portit ja eskalointi toteutetaan TypeScriptillä. PM ehdottaa, mitä rooleja ja työyksiköitä projekti tarvitsee, mutta vain koodissa määriteltyjen perustasojen sisällä. Engine validoi ehdotuksen ja suorittaa sen (luku 9).
 3. **Agentit eivät keskustele keskenään.** Ne kommunikoivat rakenteisilla artefakteilla, jotka Engine välittää.
 4. **Kriittiset kiellot ovat teknisiä estoja**, eivät prompttiohjeita.
-5. **Kaikki mitataan.** Jokaisen mekanismin hyöty todennetaan eval-ajoilla ennen kuin sitä laajennetaan. Jokaisen mekanismin voi kytkeä pois konfiguraatiosta, jotta sen vaikutus voidaan mitata erikseen ja se voidaan poistaa, kun mallit paranevat (luku 14).
-6. **Mekanismit syntyvät havaituista virheistä.** Mekanismi lisätään vain, jos se vastaa virheeseen, joka on nähty tavallisen Claude Coden tuloksissa (virheloki, luku 14), tai jos eval osoittaa sen hyödyn.
+5. **Kaikki mitataan.** Jokaisen mekanismin hyöty todennetaan tarkistuspisteiden eval-ajoilla (luku 14). Versioiden välillä kehitystä ohjaavat nopeat savuajot, jotka näyttävät, toimivatko prosessi, Engine ja agentit tarkoitetulla tavalla. Jokaisen mekanismin voi kytkeä pois konfiguraatiosta, jotta sen vaikutus voidaan mitata erikseen ja se voidaan poistaa, kun mallit paranevat (luku 14).
+6. **Mekanismit syntyvät havaituista virheistä tai kustannuksista.** Mekanismi lisätään, jos se vastaa virheeseen, joka on nähty tavallisen Claude Coden tai Forgen tuloksissa (virheloki, luku 14), tai mitattuun aika- tai käyttökustannukseen. Mekanismi, jonka hyötyä ei ole vielä mitattu, merkitään rekisteriin ilman näyttöä ja todennetaan seuraavassa tarkistuspisteessä.
 7. **Tuore konteksti tarkistamiseen, jatkuva konteksti tekemiseen.** Reviewer, Test Author ja tuomarit aloittavat tyhjästä, koska riippumattomuus on niiden arvo. Implementer jatkaa samaa sessiota toisiinsa liittyvien tehtävien yli, koska jokainen kädenvaihto hävittää perusteluja.
 8. **Prosessi skaalautuu tehtävän kokoon.** Pieni työ ohittaa vaiheet, joita se ei tarvitse (luku 5).
 9. **Käyttäjän huomio on niukin resurssi.** Kysymykset niputetaan, jokaiseen voi vastata yhdellä rivillä, ja käytetty aika mitataan (luku 3).
 10. **Läpinäkyvyys kuuluu ytimeen.** Loppuraportista näkee, mikä mekanismi löysi minkä ongelman (luku 13).
+11. **Riippumaton työ ei odota.** Agentit, joiden työ ei riipu toisistaan, työskentelevät samanaikaisesti. Järjestys syntyy riippuvuuksista, ei kiinteästä putkesta (luku 9).
 
 ## 2. Järjestelmäarkkitehtuuri
 
@@ -40,9 +41,9 @@ Forge erottaa keskustelun ja suorituksen: **PM** on keskusteluagentti, joka ei k
 
 ```mermaid
 flowchart TD
-  CLI[CLI] -->|"vapaa teksti (v0.5:stä)"| PM["PM-sessio<br/>keskustelu, selitykset, lukee tilaa"]
-  CLI -->|komennot| ENG["Engine<br/>tilakone, jono, portit, budjetti, eskalointi"]
-  PM -->|muutokset| ENG
+  CLI[CLI] -->|"vapaa teksti (v0.6:stä)"| PM["PM-sessio<br/>keskustelu, selitykset, lukee tilaa"]
+  CLI -->|komennot| ENG["Engine<br/>tilakone, työgraafi, ajoittaja, portit, budjetti, eskalointi"]
+  PM -->|"työsuunnitelma (v0.3:sta), muutokset"| ENG
   ENG -->|kirjoittaa| ST["State Store<br/>.forge/-tiedostot, log/events.jsonl"]
   ENG --> RT["AgentRuntime<br/>SdkRuntime / ScriptedRuntime"]
   ENG --> POL["Policy<br/>hookit + canUseTool, tiedosto-oikeudet"]
@@ -54,15 +55,15 @@ flowchart TD
   ENG -->|diff-tarkistus jokaisen ajon jälkeen| CODE
 ```
 
-PM ei ohjaa agentteja: se lähettää muutokset Enginelle, joka yksinään käynnistää agentit, ajaa portit ja kirjoittaa tilan.
+PM ei ohjaa agentteja suoraan. Se ehdottaa työsuunnitelman ja muutokset Enginelle, joka yksinään validoi ne, käynnistää agentit, ajaa portit ja kirjoittaa tilan.
 
 **Komponentit**
 
 | Komponentti | Vastuu | Toteutus |
 | --- | --- | --- |
-| CLI | Syöte, komennot, tapahtumien näyttö | Rivipohjainen (Node `readline`) v0.1–v0.4, Ink + React v0.5:stä |
-| PM-sessio | Keskustelu, selitykset, muutospyynnöt Enginelle | Agent SDK -sessio, oma konteksti (v0.5:stä; sitä ennen komennot menevät suoraan Enginelle) |
-| Engine | Tilakone, tehtäväjono, portit, budjetti, eskalointi | TypeScript |
+| CLI | Syöte, komennot, tapahtumien näyttö | Rivipohjainen (Node `readline`) v0.1–v0.5, Ink + React v0.6:stä |
+| PM | Työsuunnitelma perustasojen sisällä (v0.3:sta); keskustelu, selitykset ja muutospyynnöt (v0.6:stä) | Työsuunnitelma on yksittäinen agenttiajo; keskustelu on Agent SDK -sessio omalla kontekstillaan. Ennen v0.3:a Engine muodostaa työsuunnitelman perustasosta, ja ennen v0.6:ta komennot menevät suoraan Enginelle |
+| Engine | Tilakone, työgraafi ja ajoittaja, portit, budjetti, eskalointi | TypeScript |
 | AgentRuntime | Agenttien suoritus yhden rajapinnan takana | Agent SDK -adapteri + testiadapteri |
 | Gate Runner | Deterministiset tarkistukset | Aliprosessit (build, test, lint, Playwright) |
 | State Store | Projektin pysyvä tila | Tiedostot `.forge/`-hakemistossa |
@@ -72,7 +73,7 @@ PM ei ohjaa agentteja: se lähettää muutokset Enginelle, joka yksinään käyn
 
 - CLI ei koskaan ohjaa agentteja suoraan. Kaikki kulkee Enginen kautta, joten web-UI voidaan myöhemmin lisätä saman tapahtumalokin päälle.
 - Engine käynnistää kaikki agentit litteästi. Agenttihierarkiaa ei ole, joten subagenttien sisäkkäisyysrajoite ei koske Forgea.
-- PM lukee tilaa ja kirjoittaa vain `ChangeRequest`-olioita. Engine soveltaa ne tehtävien rajakohdissa, ei kesken agenttiajon.
+- PM lukee tilaa ja kirjoittaa vain `WorkPlan`- ja `ChangeRequest`-olioita. Engine validoi ne perustasoja vasten (luku 9) ja soveltaa ne työyksiköiden rajakohdissa, ei kesken agenttiajon.
 - PM saa poikkeamista ja tuloksista tiiviit yhteenvedot ja viittaukset artefakteihin, ei agenttien keskusteluhistoriaa.
 
 **AgentRuntime-rajapinta**
@@ -121,7 +122,7 @@ Tilauksen käyttörajat (5 tunnin ikkuna ja viikkoraja) ovat Forgen todellinen r
 2. Kun SDK palauttaa rajavirheen, ajo luokitellaan `rate_limited`-tilaan (ks. luku 10) eikä virheeksi.
 3. Engine tekee checkpointin, siirtää projektin tilaan `PAUSED_LIMIT` ja jatkaa automaattisesti, kun raja palautuu, tai käyttäjän `/resume`-komennolla.
 4. Kesken jäänyt agenttiajo ajetaan alusta: koodi palautetaan tehtävän checkpointiin, ja Implementerin sessiota jatketaan. Jos jatkaminen ei onnistu, aloitetaan uusi sessio viimeisimmällä siirtomuistiolla (luku 9). Agenttiajot ovat siksi idempotentteja: ne kirjoittavat vain omaan työalueeseensa, ja tulos hyväksytään vasta validoinnin jälkeen.
-5. v0.1 ja v0.2 pysähtyvät rajavirheeseen ja jatkavat vain `/resume`-komennolla. Automaattinen jatko tulee v0.3:ssa (luku 18).
+5. v0.1–v0.3 pysähtyvät rajavirheeseen ja jatkavat vain `/resume`-komennolla. Automaattinen jatko tulee v0.4:ssa (luku 18).
 
 **Budjetti**
 
@@ -158,6 +159,7 @@ Kaikki pysyvä tieto on tiedostoissa projektin `.forge/`-hakemistossa. Tila vers
   decisions/ADR-NNN.md  # päätökset, myös hylätyt vaihtoehdot
   arena/<runId>/        # /plan-ajojen ehdotukset, kritiikit, tuomiot, spiket
   tasks.json            # tehtävägraafi ja tilat
+  workplan.json         # työsuunnitelma: työyksiköt, roolit, riippuvuudet ja versiot (luku 9)
   findings.json         # review- ja testilöydökset
   deviations.json       # toteutuksen poikkeamat suunnitelmasta
   handoffs/<n>.md       # Implementerin siirtomuistiot session vaihtuessa (luku 9)
@@ -171,7 +173,7 @@ Kaikki pysyvä tieto on tiedostoissa projektin `.forge/`-hakemistossa. Tila vers
 
 - Vain Engine kirjoittaa `.forge/`-tiedostoihin. Agentit palauttavat skeeman mukaisen tuloksen, ja Engine tallentaa sen.
 - Kirjoitukset ovat atomisia: kirjoitus väliaikaistiedostoon ja `rename`.
-- Jokainen tilamuutos on ensin tapahtuma `events.jsonl`:ssä, sitten muutos tilatiedostoon. Tilan rakentaminen uudelleen lokista toteutetaan v0.3:ssa; sitä ennen luotetaan atomisiin kirjoituksiin.
+- Jokainen tilamuutos on ensin tapahtuma `events.jsonl`:ssä, sitten muutos tilatiedostoon. Tilan rakentaminen uudelleen lokista toteutetaan v0.4:ssa; sitä ennen luotetaan atomisiin kirjoituksiin.
 - Kaikki skeemat määritellään Zodilla `packages/shared/schemas`-paketissa.
 
 **Keskeiset tyypit**
@@ -259,9 +261,11 @@ Kaavio näyttää pääpolun. Käyttäjän muutospyyntö palauttaa projektin SPE
 
 IMPROVE palaa aina VERIFYyn, joten mikään korjaus ei ohita portteja matkalla DONE-tilaan.
 
+Kaavion vaiheet ovat projektin tiloja käyttäjälle ja porteille, eivät kiinteä putki. APPROVEn jälkeen työ etenee työgraafina (luku 9): SKELETON-, BUILD-, VERIFY-, REVIEW- ja IMPROVE-vaiheiden työ on työyksiköitä, jotka ajetaan heti, kun niiden riippuvuudet ovat valmiit. Esimerkiksi Test Author kirjoittaa hyväksymistestejä samaan aikaan, kun Implementer toteuttaa tehtäviä, ja Reviewer tarkistaa valmiita tehtäviä samalla, kun muut ovat vielä työn alla. Projektin tila johdetaan graafista: se on BUILD, kun yksikin toteutustyöyksikkö on kesken, ja DONE vasta, kun loppuportit ja loppureview ovat läpi. Käyttäjän pysähdykset (INTAKE, APPROVE ja skeleton-tarkistus) pysyvät koodissa kiinteinä.
+
 **Kokoprofiilit**
 
-Prosessin raskaus valitaan tehtävän koon mukaan. Prompt Reader ehdottaa kokoa INTAKE-vaiheessa, se näkyy `spec.md`:ssä, ja käyttäjä voi vaihtaa sen.
+Prosessin raskaus valitaan tehtävän koon mukaan. Engine laskee perustason profiilin deterministisesti vaatimuksista ja rajapintasopimuksesta (luku 9). Prompt Reader ehdottaa kokoa INTAKE-vaiheessa ja PM (v0.3:sta) työsuunnitelmassa, enintään yhden askeleen päähän perustasosta perusteluineen. Valinta näkyy `spec.md`:ssä ja APPROVE-yhteenvedossa, ja käyttäjä voi vaihtaa sen.
 
 | Koko | Tunnusmerkit | Suunnittelu | SKELETON | Review |
 | --- | --- | --- | --- | --- |
@@ -309,7 +313,7 @@ Kun skeleton buildaa, Engine pysähtyy ja näyttää yhdellä näytöllä käynn
 
 **Toteutus**
 
-- Siirtymät ovat puhdas funktio `transition(state, event, profile) → state`, jota testataan ilman agentteja. Kokoprofiili ja mekanismiliput (luku 14) määräävät, mitkä vaiheet ohitetaan.
+- Siirtymät ovat puhdas funktio `transition(state, event, profile) → state`, jota testataan ilman agentteja. Kokoprofiili ja mekanismiliput (luku 14) määräävät, mitkä vaiheet ohitetaan. Työgraafin ajoitus on samoin puhdas funktio `schedule(graph, running, limits) → WorkItem[]` (luku 9).
 - Jokainen siirtymä kirjataan tapahtumaksi. Uudelleenkäynnistyksen jälkeen Engine jatkaa viimeisestä tallennetusta tilasta.
 - Muutospyyntö (`ChangeRequest`), joka muuttaa vaatimuksia lukituksen jälkeen, palauttaa projektin SPEC- tai PLAN-vaiheeseen vain niiltä osin kuin muutos vaikuttaa (ks. luku 10).
 
@@ -319,7 +323,7 @@ Forgessa on kahdeksan pysyvää roolia ja neljä suunnittelun ja laadunvarmistuk
 
 | Rooli | Vastuu | Kirjoitusoikeus | Oletusmalli |
 | --- | --- | --- | --- |
-| PM | Keskustelu, selitykset, muutospyynnöt, tilannekuva | Ei koodia; vain `ChangeRequest` | Opus |
+| PM | Työsuunnitelma: roolit, työyksiköt ja samanaikaisuus perustasojen sisällä (v0.3:sta); keskustelu, selitykset, muutospyynnöt ja tilannekuva (v0.6:sta) | Ei koodia; vain `WorkPlan` ja `ChangeRequest` | Opus |
 | Prompt Reader | Promptin luenta, kysymykset, oletukset, `spec.md` | Ei | Opus |
 | Spec Analyst | Vaatimukset ja arviointikriteerit | Ei (Engine tallentaa) | Opus |
 | Architect | Suunnitelma, rajapinnat, konventiot, ADR:t, poikkeamien ratkaisu | Ei koodia | Opus |
@@ -366,9 +370,9 @@ Forge ei etene suunnitteluun ennen kuin käyttäjä ja PM ovat samalla sivulla. 
 
 ## 8. /plan ja /plan-hard
 
-Suunnittelulla on kolme tasoa. **Kevyt suunnitelma** on oletus: Architect kirjoittaa suunnitelman ja ADR:t, yksi Critic hyökkää sitä vastaan tyhjällä kontekstilla vaatimus-ID:ihin sidotuilla väitteillä, ja Architect päivittää suunnitelman kerran. Se on ainoa taso versioissa v0.1–v0.5, jolloin myös `/plan`-komento ajaa sen, ja kokoluokan S oletus sen jälkeenkin.
+Suunnittelulla on kolme tasoa. **Kevyt suunnitelma** on oletus: Architect kirjoittaa suunnitelman ja ADR:t, yksi Critic hyökkää sitä vastaan tyhjällä kontekstilla vaatimus-ID:ihin sidotuilla väitteillä, ja Architect päivittää suunnitelman kerran. Se on ainoa taso versioissa v0.1–v0.6, jolloin myös `/plan`-komento ajaa sen, ja kokoluokan S oletus sen jälkeenkin.
 
-`/plan` ja `/plan-hard` toteutetaan Arena-muodossaan v0.6:ssa, ja vain jos eval osoittaa, että suunnitelman laatu rajoittaa lopputulosta (luku 18). Arenalla on Forgen mekanismeista heikoin näyttö ja suurin käyttö, joten se rakennetaan viimeisenä.
+`/plan` ja `/plan-hard` toteutetaan Arena-muodossaan v0.7:ssa, ja vain jos eval osoittaa, että suunnitelman laatu rajoittaa lopputulosta (luku 18). Arenalla on Forgen mekanismeista heikoin näyttö ja suurin käyttö, joten se rakennetaan viimeisenä.
 
 Molemmat komennot ajavat saman Arena-pipelinen eri profiililla. `/plan` tuottaa tokenitehokkaan, kritiikin läpäisseen suunnitelman; `/plan-hard` hakee aidosti erilaisia ja epätavallisia vaihtoehtoja ja ratkaisee kiistat kokeilla. Kumpikaan ei kirjoita tuotekoodia.
 
@@ -423,9 +427,62 @@ type Proposal = {
 };
 ```
 
-## 9. Build Engine
+## 9. Orkestrointi ja Build Engine
 
-Build etenee peräkkäin oletuksena. Ensin rakennetaan walking skeleton ja lukitaan rajapinnat, ja vasta sen jälkeen toisistaan riippumattomia lehtitehtäviä voidaan ajaa rinnakkain.
+Forgen työ ei ole ennalta rakennettu putki. PM kokoaa projektille työsuunnitelman: mitä rooleja tarvitaan, mitä työyksiköitä ajetaan ja missä järjestyksessä. Engine ajaa suunnitelman työgraafina niin, että toisistaan riippumattomat työyksiköt ajetaan samanaikaisesti. Koodissa määritellyt perustasot rajaavat suunnitelman, jotta projektin vaikeutta ei voi yli- tai aliarvioida täysin. Rajapinnat lukitaan ennen rinnakkaista toteutusta: kokoluokissa M ja L walking skeletonilla, kokoluokassa S suunnitelman rajapintasopimuksella.
+
+**Työgraafi**
+
+```ts
+type WorkPlan = {
+  version: number;                 // kasvaa jokaisessa hyväksytyssä muutoksessa
+  baselineProfile: "S" | "M" | "L";  // Enginen deterministisesti laskema
+  profile: "S" | "M" | "L";        // PM:n valinta, enintään yhden askeleen päässä perustasosta
+  rationale: string;               // näkyy APPROVE-yhteenvedossa
+  maxConcurrency: number;          // enintään perustason katto
+  items: WorkItem[];
+};
+
+type WorkItem = {
+  id: string;
+  kind: "plan" | "critique" | "conventions" | "skeleton" | "tests" | "implement"
+      | "review" | "ui_review" | "spike" | "final_verify";
+  role: RoleId;                    // vain roolikatalogista (luku 6), uusia rooleja ei luoda ajon aikana
+  dependsOn: string[];             // työyksiköt, joiden tuloksia tämä tarvitsee
+  taskIds: string[];               // implement-, tests- ja review-yksiköille
+  inputs: ArtifactRef[];
+  writablePaths: string[];         // tyhjä = vain luku
+  session: "new" | { group: string };  // tarkistavat roolit aina "new"
+  status: "pending" | "ready" | "running" | "merging" | "done" | "failed" | "cancelled";
+};
+```
+
+- `workplan.json` on suunnitelman ainoa lähde. Engine kirjaa jokaisen version ja sen muutoksen syyn tapahtumalokiin, ja loppuraportti listaa versiot.
+- Riippuvuus syntyy vain tuloksen tarpeesta. Implementer ei odota hyväksymistestejä, koska se toteuttaa vaatimusten ja rajapintasopimuksen mukaan (ks. Samanaikaisuus). Reviewer tarkistaa tehtävän heti, kun se on yhdistetty, eikä odota koko buildia.
+- Engine lisää itse sarjoittavan riippuvuuden kahden työyksikön välille, jos niiden `writablePaths` menevät päällekkäin tai ne koskevat samaa rajapintaa (`interfacesTouched`).
+
+**Työsuunnitelman laatiminen**
+
+1. INTAKEn jälkeen Engine laskee perustason (ks. alla) ja muodostaa siitä perustason työsuunnitelman `baselinePlan(profile, tasks)`.
+2. PM saa `spec.md`:n, vaatimukset, perustason ja suunnitelman tehtävät. Se palauttaa `WorkPlan`-ehdotuksen: mitkä valinnaiset työyksiköt ajetaan (esimerkiksi ylimääräinen Critic-kierros, spike riskialttiille päätökselle, UI-review), miten tehtävät jaetaan rinnakkaisille Implementereille ja kuinka monta työyksikköä saa olla käynnissä yhtä aikaa.
+3. Engine validoi ehdotuksen deterministisesti: roolit ovat katalogista, perustason pakolliset työyksiköt ovat mukana, katot eivät ylity, graafi on syklitön ja samanaikaisten työyksiköiden kirjoitusalueet eivät mene päällekkäin. Hylätty ehdotus palautetaan PM:lle kerran validointivirheen kanssa; toinen hylkäys tarkoittaa perustason suunnitelmaa ja tapahtumaa lokiin.
+4. APPROVE-yhteenveto näyttää valitun profiilin ja sen eron perustasoon perusteluineen, samanaikaisuuden ja arvion agenttiajoista. Käyttäjä hyväksyy työsuunnitelman samalla kuin suunnitelman.
+5. Buildin aikana PM voi ehdottaa muutosta työsuunnitelmaan työyksiköiden rajakohdissa, kun Engine pyytää sitä tapahtuman jälkeen: poikkeama, toistuva porttivirhe, Reviewerin `high`-löydös tai tehtävä, joka vie selvästi arviota enemmän. Muutos validoidaan samalla tavalla. Se ei saa poistaa pakollisia työyksiköitä eikä nostaa kattoja; sellainen vaatii käyttäjän hyväksynnän.
+6. `mechanisms.dynamicPlan: false` ohittaa PM:n, ja Engine ajaa perustason suunnitelman. Näin dynaamisen suunnittelun hyöty voidaan mitata ablaatiolla.
+
+**Deterministiset perustasot**
+
+Perustaso estää PM:ää yli- tai aliarvioimasta projektia täysin. Engine laskee sen koodissa vaatimuksista ja suunnitelman rajapintasopimuksesta: must-vaatimusten määrä, komponenttien ja julkisten rajapintojen määrä, käyttöliittymä, pysyvä tila ja ulkoiset integraatiot. Pisteytyksen kynnysarvot ovat konfiguraatiossa (`orchestration.baseline`), ja laskettu profiili kirjataan tapahtumaksi.
+
+| Profiili | Pakolliset työyksiköt (lattia) | Katto |
+| --- | --- | --- |
+| S | Kevyt suunnitelma, hyväksymistestit, toteutus, loppuportit, review vähintään kerran | Samanaikaisuus 2; Critic valinnainen |
+| M | Kuten S, lisäksi Critic, konventiot, skeleton ja skeleton-tarkistus | Samanaikaisuus 3 |
+| L | Kuten M, lisäksi UI-review | Samanaikaisuus 4; spiket sallittu |
+
+- PM saa valita profiilin enintään yhden askeleen päästä perustasosta. Suurempi poikkeama vaatii käyttäjän hyväksynnän APPROVEssa.
+- Agenttiajojen ja tokenien katot (luku 3) koskevat koko työgraafia. Samanaikaisuus ei kasvata budjettia vaan kuluttaa sitä nopeammin.
+- Käyttäjä voi laskea samanaikaisuuden kattoa (`orchestration.maxConcurrency`), jotta käyttörajat eivät täyty liian nopeasti.
 
 **SKELETON-vaihe**
 
@@ -437,19 +494,23 @@ Build etenee peräkkäin oletuksena. Ensin rakennetaan walking skeleton ja lukit
 
 Kokoluokassa S erillistä vaihetta ei ole: Architect kirjoittaa konventiot ja tehtävät osana suunnitelmaa, ja Test Author kirjoittaa hyväksymistestit heti APPROVEn jälkeen.
 
-**Tehtäväsilmukka (BUILD)**
+**Ajoittaja**
 
 ```
-for task in graph.ready():
-  checkpoint = git.commit("before " + task.id)
-  result = runtime.run(Implementer, task, session = sessionFor(task.group), inputs = [plan, conventions, skeleton refs])
-  checkPaths(diff(checkpoint), task.allowedPaths + sharedPaths)  # luku 12; rikkomus hylkää ajon
-  if result.deviation: handleDeviation(result.deviation)      # luku 10
-  gates = runGates(scope = task)                               # luku 11
-  if gates.green: task.done(); git.commit(task.id)
-  else: classifyAndRetry(task, gates.failures)                 # luku 10
-  applyQueuedChangeRequests()                                  # vain tässä rajakohdassa
+loop:
+  for item in schedule(graph, running, limits):        # valmiit työyksiköt, samanaikaisuuskaton sisällä
+    start(item)                                         # kirjoittava työyksikkö saa oman worktreen
+  event = await nextFinished()
+  item = event.item
+  checkPaths(diff(item.worktree), item.writablePaths + sharedPaths)  # luku 12; rikkomus hylkää ajon
+  if item.result.deviation: handleDeviation(item.result.deviation)  # luku 10
+  gates = runGates(scope = item, tree = item.worktree)  # luku 11
+  if gates.green: mergeQueue.push(item)                 # yhdistetään yksi kerrallaan, portit jokaisen jälkeen
+  else: classifyAndRetry(item, gates.failures)          # luku 10
+  applyQueuedChanges()                                  # WorkPlan- ja ChangeRequest-muutokset vain rajakohdissa
 ```
+
+Kun samanaikaisuus on 1, ajoittaja ajaa työyksiköt yksi kerrallaan riippuvuusjärjestyksessä ilman worktreetä. Tämä on v0.1:n toiminta.
 
 **Implementerin konteksti**
 
@@ -470,15 +531,17 @@ Portit ajetaan tehtävän jälkeen, mutta Implementerin pitää nähdä työnsä
 
 - Implementer ajaa itse samat porttikomennot kuin Gate Runner (build, typecheck, lint, testit).
 - Se saa käynnistää sovelluksen kontissa, kutsua sitä ja lukea sen lokit.
-- Käyttöliittymätehtävissä se ottaa kuvakaappaukset samalla Playwright-skriptillä, jota UI-review käyttää (v0.5:stä).
+- Käyttöliittymätehtävissä se ottaa kuvakaappaukset samalla Playwright-skriptillä, jota UI-review käyttää (v0.6:stä).
 - Mekanismin voi kytkeä pois (`mechanisms.selfObservation`), jotta sen hyöty voidaan mitata.
 
-**Rinnakkaisuus**
+**Samanaikaisuus**
 
-- Sallittu vain, kun `build.parallel: true` ja tehtävät ovat lehtitehtäviä, joiden `allowedPaths` eivät mene päällekkäin eivätkä ne koske samoja rajapintoja.
-- Jokainen rinnakkainen tehtävä ajetaan omassa git worktreessä.
-- Engine yhdistää worktreet yksi kerrallaan ja ajaa portit jokaisen yhdistämisen jälkeen. Konfliktissa myöhempi tehtävä merkitään `needs_update`-tilaan ja ajetaan uudelleen päivitetyn päähaaran päällä. Sama koskee `sharedPaths`-tiedostojen ristiriitoja.
-- Oletuksena enintään 3 rinnakkaista tehtävää, jotta käyttörajat eivät täyty nopeasti.
+- Kaksi työyksikköä voi olla käynnissä yhtä aikaa, kun kumpikaan ei riipu toisesta, niiden kirjoitusalueet eivät mene päällekkäin eivätkä ne koske samoja rajapintoja. Vain lukevat työyksiköt (Critic, Reviewer, spiket omalla alueellaan) eivät rajoita toisiaan.
+- Jokainen kirjoittava työyksikkö ajetaan omassa git worktreessä, joten diff-tarkistus (luku 12) koskee aina yhden agenttiajon muutoksia.
+- Engine yhdistää valmiit worktreet yksi kerrallaan yhdistämisjonosta ja ajaa portit jokaisen yhdistämisen jälkeen. Konfliktissa myöhempi työyksikkö merkitään `needs_update`-tilaan ja ajetaan uudelleen päivitetyn päähaaran päällä. Sama koskee `sharedPaths`-tiedostojen ristiriitoja.
+- Usea Implementer voi toteuttaa eri tehtäviä samaan aikaan. Jokaisella rinnakkaisella tehtäväryhmällä on oma Implementer-sessionsa.
+- Implementer ja Test Author työskentelevät samanaikaisesti saman rajapintasopimuksen pohjalta. Implementer toteuttaa vaatimusten ja sopimuksen mukaan. Test Author kirjoittaa testit omassa worktreessään perustasta, jossa toteutusta ei vielä ole (skeleton tai sopimuksen tyngät). Engine ajaa uudet testit tätä perustaa vasten ennen yhdistämistä: ennen toteutusta läpäisevä testi on löydös Test Authorille (luku 11). Yhdistämisen jälkeen hyväksymistestit näkyvät Implementerille luettavina, ja ne kuuluvat siitä alkaen tehtävän portteihin.
+- `PAUSED_LIMIT` (luku 3) pysäyttää uusien työyksiköiden käynnistyksen. Käynnissä olevat saavat valmistua, ja jatkon jälkeen samanaikaisuus palaa asteittain kattoonsa.
 
 **Johdonmukaisuus**
 
@@ -532,7 +595,7 @@ Luokittelu tehdään ensisijaisesti deterministisesti (exit-koodit, virheviestie
 
 `fingerprint` muodostetaan virheluokasta, tiedostopolusta ja normalisoidusta virheviestistä, jotta sama ongelma tunnistetaan, vaikka rivinumero muuttuu.
 
-Virheluokitus, eskalointiportaat ja poikkeamaprosessi toteutetaan v0.3:ssa. Sitä ennen Engine yrittää tehtävää uudelleen enintään `maxAttempts` kertaa ja pysähtyy sitten kysymään käyttäjältä. `path_violation` on käytössä v0.1:stä alkaen.
+Virheluokitus, eskalointiportaat ja poikkeamaprosessi toteutetaan v0.4:ssa. Sitä ennen Engine yrittää tehtävää uudelleen enintään `maxAttempts` kertaa ja pysähtyy sitten kysymään käyttäjältä. `path_violation` on käytössä v0.1:stä alkaen.
 
 ## 11. Laatuportit, testit ja review
 
@@ -588,7 +651,7 @@ Täysi autonomia on sallittu vain eristetyssä ympäristössä. Projektin sisäl
 **Eristys**
 
 - Engine ja agentit ajetaan devcontainerissa tai Docker-kontissa. Projektihakemisto liitetään konttiin; isännän kotihakemisto ei näy.
-- Verkkoliikenne kulkee sallittujen osoitteiden listan kautta: pakettirekisterit, Anthropicin palvelut ja suunnitelmassa erikseen nimetyt dokumentaatiosivustot. Lista toteutetaan v0.3:ssa. v0.1 ja v0.2 eristävät tiedostojärjestelmän mutta eivät verkkoa, ja loppuraportti kertoo tämän.
+- Verkkoliikenne kulkee sallittujen osoitteiden listan kautta: pakettirekisterit, Anthropicin palvelut ja suunnitelmassa erikseen nimetyt dokumentaatiosivustot. Lista toteutetaan v0.4:ssa. v0.1 ja v0.2 eristävät tiedostojärjestelmän mutta eivät verkkoa, ja loppuraportti kertoo tämän.
 - Salaisuudet: kontissa on vain Forgen oma `CLAUDE_CODE_OAUTH_TOKEN`. Projektin tarvitsemat salaisuudet ovat `.env.example`-pohjia, ei oikeita arvoja.
 - Agentit ajetaan kontissa eri käyttäjänä kuin Engine. Engine asettaa tiedosto-oikeudet roolin mukaan ennen jokaista ajoa: `.forge/` on agenteille aina vain luettavissa, ja testihakemistot ovat kirjoitettavissa vain Test Authorille.
 
@@ -637,7 +700,7 @@ Jokainen estetty toiminto kirjataan tapahtumaksi, ja agentti saa selkeän virhev
 
 ## 13. CLI, komennot ja keskustelu buildin aikana
 
-CLI on aina valmis ottamaan vastaan viestejä, myös Enginen ajaessa buildia taustalla. Komennot ohjaavat Engineä; vapaa teksti menee PM:lle. Versioissa v0.1–v0.4 CLI on rivipohjainen ja Engine ajaa edustalla, joten komennot toimivat pysähdyksissä ja tehtävien rajakohdissa. Taustalla ajava Engine, PM-keskustelu ja alla kuvattu näkymä tulevat v0.5:ssä.
+CLI on aina valmis ottamaan vastaan viestejä, myös Enginen ajaessa buildia taustalla. Komennot ohjaavat Engineä; vapaa teksti menee PM:lle. Versioissa v0.1–v0.5 CLI on rivipohjainen ja Engine ajaa edustalla, joten komennot toimivat pysähdyksissä ja tehtävien rajakohdissa. Taustalla ajava Engine, PM-keskustelu ja alla kuvattu näkymä tulevat v0.6:ssä.
 
 **Komennot**
 
@@ -702,7 +765,7 @@ Forge mittaa jokaisesta projektista, toimivatko sen mekanismit, ja vertaa itseä
 **Virheloki ja mekanismirekisteri**
 
 - Ennen Enginen rakentamista (v0.0, luku 18) tavallisella Claude Codella ajetaan 5–6 oikeaa promptia. Jokainen tapa, jolla tulos jäi vajaaksi, kirjataan `evals/failures.md`-tiedostoon: mitä pyydettiin, mitä saatiin ja mikä puuttui tai oli väärin.
-- `evals/mechanisms.md` listaa jokaisen mekanismin: mihin virhelokin virheeseen se vastaa, mikä lippu sen kytkee ja mikä eval-tulos sitä tukee. Mekanismi, jolla ei ole riviä virhelokissa, ei pääse versioon ennen kuin eval osoittaa sen hyödyn.
+- `evals/mechanisms.md` listaa jokaisen mekanismin: mihin virhelokin virheeseen tai mitattuun kustannukseen se vastaa, mikä lippu sen kytkee ja mikä eval-tulos sitä tukee. Mekanismi, jolla ei vielä ole eval-näyttöä, merkitään tilaan "ei näyttöä". Seuraava tarkistuspiste ajaa sille ablaation, ja mekanismi, joka ei paranna laatua, aikaa tai käyttöä, kytketään oletuksena pois tai poistetaan.
 
 **Mekanismiliput**
 
@@ -715,13 +778,16 @@ mechanisms:
   selfObservation: true    # Implementer ajaa ja katsoo sovellusta itse
   sessionContinuity: true  # Implementer jatkaa sessiota tehtäväryhmässä
   uiReview: true
+  dynamicPlan: true        # PM:n työsuunnitelma; false = perustason suunnitelma (luku 9)
 ```
+
+Samanaikaisuus ei ole lippu vaan asetus (`orchestration.maxConcurrency`). Arvo 1 vastaa peräkkäistä ajoa, ja sitä verrataan ablaatiossa oletusarvoon.
 
 Liput ovat `forge.config.yaml`:ssa, ja jokaisen ajon liput tallennetaan tuloksiin. Turvarajat (luku 12) ja APPROVE eivät ole lippuja. Kun malli vaihtuu, ablaatioajot toistetaan, ja mekanismi, joka ei enää paranna tulosta, poistetaan.
 
 **Eval-ajot**
 
-- Vertailuspeksit `evals/specs/`: CLI-työkalu, CRUD-API, pieni SaaS-sovellus ja (v0.4:stä) muutos olemassa olevaan projektiin. Jokainen speksi kiinnittää ulkoisen rajapinnan (käynnistyskomento, komennot, reitit, portti), jotta eri pinoilla tehtyjä toteutuksia voi testata samalla tavalla. Speksissä on myös valmiit vastaukset intake-kysymyksiin (`answers.md`), jotta toistot ovat vertailukelpoisia.
+- Vertailuspeksit `evals/specs/`: CLI-työkalu, CRUD-API, pieni SaaS-sovellus ja (v0.5:stä) muutos olemassa olevaan projektiin. Jokainen speksi kiinnittää ulkoisen rajapinnan (käynnistyskomento, komennot, reitit, portti), jotta eri pinoilla tehtyjä toteutuksia voi testata samalla tavalla. Speksissä on myös valmiit vastaukset intake-kysymyksiin (`answers.md`), jotta toistot ovat vertailukelpoisia.
 - **Piilotettu hyväksymistestisarja.** Jokaisella speksillä on `evals/hidden/<speksi>/`-hakemistossa mustan laatikon testisarja, joka kirjoitetaan speksin vaatimuksista ennen ensimmäistä ajoa. Mikään vertailtava haara ei näe sitä, eikä sitä liitetä konttiin. Sen läpäisyaste on ensisijainen mittari. Forgen omien porttien läpäisy ei ole vertailumittari, koska Forge kirjoittaa omat testinsä.
 - **Kolme haaraa:** (A) tavallinen Claude Code alkuperäisellä promptilla, (B) tavallinen Claude Code hyväksytyllä `spec.md`:llä ja (C) Forge. A:n ja B:n ero mittaa Spec Intaken hyödyn, B:n ja C:n ero orkestroinnin hyödyn.
   - **Haaran B syöte:** B saa saman toiston C-ajon intakessa syntyneen ja hyväksytyn `spec.md`:n sekä speksin kiinnitetyn rajapinnan (`interface.md`). Silloin B:n ja C:n ero mittaa vain orkestrointia. Käsin kirjoitettu `spec.md` on vain REQ-luettelo, johon piilotettujen testien tunnisteet viittaavat; mikään haara ei saa sitä.
@@ -730,12 +796,15 @@ Liput ovat `forge.config.yaml`:ssa, ja jokaisen ajon liput tallennetaan tuloksii
 - **Toistot:** vähintään 3 ajoa haaraa ja speksiä kohti. Tuloksista raportoidaan mediaani ja vaihteluväli. Ero, joka on pienempi kuin haaran oma vaihteluväli, ei ole tulos.
 - **Ablaatio:** kun mekanismin pitämisestä päätetään, Forge ajetaan yhdellä speksillä kyseinen lippu pois päältä ja tulosta verrataan täyteen ajoon.
 - Lisäksi mitataan sokkoreviewerin löydökset (reviewer ei tiedä, mikä haara tuotti koodin), käyttö, kokonaisaika ja käyttäjän aktiivinen aika.
-- Eval-ajot tehdään harvoin ja tarkoituksella, koska ne kuluttavat käyttörajoja: täysi matriisi ennen jokaista versiota ja yksittäinen speksi merkittävän prompti- tai prosessimuutoksen jälkeen. Yhden speksin täysi vertailu on vähintään 9 ajoa, joten ajot jaetaan usealle päivälle.
+- **Tarkistuspisteet.** Täysi vertailu ajetaan vain tarkistuspisteissä, ei jokaisen version välissä, koska se kuluttaa käyttörajoja useamman päivän ajan (K4: 27 ajoa noin viikossa). Tarkistuspisteet ovat v0.3:n ja v0.5:n lopussa (luku 18). Niissä ajetaan kolme haaraa, vähintään kaksi speksiä ja kolme toistoa, sekä ablaatiot mekanismeille, joilla ei ole vielä näyttöä.
+- **Speksien vaikeus.** K4:ssä haarat B ja C saavuttivat lähes 100 % kaikilla kolmella speksillä, joten orkestroinnin hyöty ei voinut näkyä. Tarkistuspisteessä käytetään ainakin yhtä uutta, vaikeampaa speksiä, jolla haara B jäi K4-tasoisella ajolla selvästi alle 100 %:n. Speksi ja sen piilotettu testisarja kirjoitetaan sessiossa, joka ei muokkaa `prompts/`-, `thin/`- eikä `packages/`-hakemistoja.
+- **Uudelleenkäyttö.** Haaran A tulokset voidaan käyttää uudelleen edellisestä tarkistuspisteestä, jos speksi, kiinnitetty rajapinta ja malli ovat samat. Haara B ajetaan aina uudelleen, koska sen syöte on saman toiston C-ajon `spec.md`.
+- **Kompromissi.** Versioiden välillä ei ajeta vertailua. Silloin ei tiedetä, parantaako yksittäinen muutos tulosta, vaan ainoastaan, toimiiko se savuajoissa (luku 15). Tämä hyväksytään nopeamman kehityksen vuoksi, ja se kirjataan jokaisen version raporttiin.
 - Jokaiseen tulokseen tallennetaan Forgen versio, promptien versiot, mallit (luku 16) ja mekanismiliput.
 
 ## 15. Forgen oma testaus
 
-Enginen logiikka testataan nopeasti ja ilmaiseksi ilman oikeita agentteja; agenttien laatu mitataan erikseen ja harvemmin eval-ajoilla (luku 14).
+Enginen logiikka testataan nopeasti ja ilmaiseksi ilman oikeita agentteja. Prosessin, Enginen ja agenttien toiminta oikeilla malleilla todennetaan usein ajettavilla pienillä savuajoilla. Agenttien laatu verrattuna tavalliseen Claude Codeen mitataan erikseen tarkistuspisteiden eval-ajoilla (luku 14).
 
 **ScriptedRuntime**
 
@@ -757,16 +826,22 @@ const runtime = scripted([
 | --- | --- | --- | --- |
 | Yksikkö | Tilasiirtymät, graafi, fingerprint, virheluokitus, budjetti, polkurajat | Vitest | Jokainen muutos |
 | Skenaario | Kokonaiset kulut `ScriptedRuntime`-vastauksilla: poikkeama, eskalointi, rajatauko, muutospyyntö, rollback | Vitest | Jokainen muutos |
-| Toisto | Oikean ajon nauhoitettu transkriptio ajetaan uudelleen ilman mallikutsuja | Vitest | Jokainen muutos (v0.3:sta) |
-| Eval | Oikeat agentit, oikeat speksit | `forge eval` | Harvoin (luku 14) |
+| Toisto | Oikean ajon nauhoitettu transkriptio ajetaan uudelleen ilman mallikutsuja | Vitest | Jokainen muutos (v0.4:sta) |
+| Komponenttisavu | Yksi rooli tai Enginen osa oikealla mallilla pienellä syötteellä: tulos skeeman mukainen, polkurajat pitävät, odotettu sisältö löytyy | `evals/smoke/run.sh <osa>` | Kun roolin prompti tai Enginen osa muuttuu |
+| Päästä päähän -savu | Koko kulku pienellä savuspeksillä: kaikki vaiheet ajautuvat, samanaikaiset työyksiköt yhdistyvät, portit ja näkyvät tarkistukset menevät läpi, loppuraportti syntyy | `evals/smoke/run.sh e2e <speksi>` | Jokaisen virstanpylvään lopussa |
+| Eval | Oikeat agentit, vertailuspeksit, piilotetut testisarjat, kolme haaraa | `forge eval` | Tarkistuspisteissä (luku 14) |
 
 **Nauhoitus**
 
 `forge run --record` tallentaa jokaisen agenttiajon pyynnön ja vastauksen. Nauhoituksista voidaan tehdä toistotestejä, joten oikeassa ajossa havaittu virhe Enginessä saadaan testiksi kuluttamatta käyttörajoja.
 
-**Promptien savutestit**
+**Savuajot**
 
-Jokaisella roolilla on 2–3 pientä syötettä, joiden tulos validoidaan skeemaa vasten. Ne ajetaan oikealla mallilla vain, kun roolin prompti muuttuu.
+- Savuspeksit ovat `evals/smoke/<speksi>/`-hakemistossa. Ne ovat tarkoituksella pieniä (yksi tai kaksi komponenttia, 3–6 vaatimusta), jotta päästä päähän -ajo vie minuutteja eikä tunteja. Jokaisella on intake-vastaukset ja näkyvä tarkistusskripti (`check.sh`), joka kokeilee kiinnitettyä rajapintaa muutamalla kutsulla.
+- Savuajot eivät käytä piilotettuja testisarjoja. Siksi sessio, joka ajaa savuajoja, saa muokata promptteja ja prosessia niiden tulosten perusteella. Muutos kirjataan `prompts/CHANGELOG.md`:hen savuajon tulos perusteluna.
+- Jokaisella roolilla on 2–3 komponenttisavun syötettä, joiden tulos validoidaan skeemaa vasten ja yksinkertaisilla sisältötarkistuksilla.
+- Savuajon tulos tallennetaan `evals/smoke/results/`-hakemistoon samoine metatietoineen kuin eval-tulokset (versio, promptit, mallit, liput), jotta regressio näkyy ajosta toiseen.
+- Virstanpylvään suunnitelma kertoo savuajojen määrän etukäteen. Yhden virstanpylvään savuajot mahtuvat yhteen käyttörajan ikkunaan.
 
 ## 16. Promptit, constitution ja versiointi
 
@@ -815,16 +890,16 @@ Roolitiedostot käyttävät Claude Coden agenttimäärittelyjen markdown-muotoa 
 
 ## 17. Repositorion rakenne ja teknologiat
 
-Forge on pnpm-monorepo, jossa on kaksi sovellusta ja viisi pakettia. Arvioitu koko v0.5:ssä on 6–10 tuhatta riviä TypeScriptiä ilman promptteja. Poikkeamien käsittely, vaikutusanalyysi, sessioiden hallinta ja nauhoitus vievät tästä suuren osan.
+Forge on pnpm-monorepo, jossa on kaksi sovellusta ja viisi pakettia. Arvioitu koko v0.6:ssä on 6–10 tuhatta riviä TypeScriptiä ilman promptteja. Poikkeamien käsittely, vaikutusanalyysi, sessioiden hallinta ja nauhoitus vievät tästä suuren osan.
 
 ```
 forge/
   apps/
-    cli/                 # komentojen jäsennys; rivipohjainen, Ink v0.5:stä
+    cli/                 # komentojen jäsennys; rivipohjainen, Ink v0.6:stä
   packages/
     engine/              # tilakone, tehtävägraafi, jono, portit, eskalointi, budjetti
     runtime/             # AgentRuntime, SdkRuntime, ScriptedRuntime, nauhoitus
-    arena/               # /plan- ja /plan-hard-pipeline, diversiteetti, tuomaristo (v0.6)
+    arena/               # /plan- ja /plan-hard-pipeline, diversiteetti, tuomaristo (v0.7)
     state/               # .forge-tiedostojen luku ja kirjoitus, tapahtumaloki
     shared/              # Zod-skeemat, tyypit, konfiguraatio
   prompts/               # constitution ja roolit (luku 16)
@@ -838,7 +913,7 @@ forge/
     scenarios/           # ScriptedRuntime-skenaariot
     recordings/          # nauhoitetut ajot toistotesteihin
   thin/                  # v0.0:n ohut versio: Claude Code -agentit, hookit, ajoskripti
-  devcontainer/          # Dockerfile, verkkorajaukset (v0.3)
+  devcontainer/          # Dockerfile, verkkorajaukset (v0.4)
   bin/forge              # käynnistyskomento käyttäjän koneelle
   forge.config.yaml      # globaali oletuskonfiguraatio
 ```
@@ -849,7 +924,7 @@ forge/
 | --- | --- |
 | Kieli ja ajoympäristö | TypeScript, Node.js (LTS) |
 | Agenttien suoritus | `@anthropic-ai/claude-agent-sdk` |
-| CLI | Node `readline` (v0.1–v0.4), Ink + React (v0.5:stä) |
+| CLI | Node `readline` (v0.1–v0.5), Ink + React (v0.6:stä) |
 | Skeemat ja konfiguraatio | Zod, YAML |
 | Testit | Vitest |
 | E2E ja kuvakaappaukset (generoiduille projekteille) | Playwright |
@@ -860,57 +935,64 @@ SQLite, HTTP-palvelin ja WebSocket jätetään pois v1:stä. Web-UI:n tullessa E
 
 ## 18. Toteutusvaiheet ja Definition of Done
 
-Forge rakennetaan seitsemässä vaiheessa. v0.0 testaa hypoteesin ilman Engineä, ja jokainen sitä seuraava versio on käyttökelpoinen yksinään. Seuraavaan versioon siirrytään vasta, kun edellisen Definition of Done täyttyy ja eval-ajo on tehty.
+Forge rakennetaan kahdeksassa vaiheessa. v0.0 testasi hypoteesin ilman Engineä, ja jokainen sitä seuraava versio on käyttökelpoinen yksinään. Seuraavaan versioon siirrytään, kun edellisen Definition of Done täyttyy ja savuajot (luku 15) menevät läpi. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa (luku 14).
 
 **Mitoitus**
 
-Jokainen versio on 4–8 virstanpylvästä, ja jokainen virstanpylväs on yksi Claude Code -sessio. v1:n jako tarkistettiin tätä vasten:
+Jokainen versio on 4–8 virstanpylvästä, ja jokainen virstanpylväs on yksi Claude Code -sessio. Jako perustuu v1:n arvioon ja K4:n tuloksiin:
 
-- **v0.0 on uusi.** Se vastaa halvalla kysymykseen, kannattaako Engine rakentaa, ja tuottaa virhelokin, eval-speksit ja roolipromptit, joita v0.1 käyttää sellaisinaan.
-- **v0.1 oli liian raskas hypoteesin testaamiseen.** Verkkorajaus, Ink-käyttöliittymä, tilan rakentaminen lokista, nauhoitus ja Arena on siirretty myöhemmäksi. Tilalle tulivat jatkuva Implementer-sessio, diff-tarkistus, kokoprofiilit ja mekanismiliput, jotka ovat pieniä ja vaikuttavat ytimen rakenteeseen.
-- **v1:n v0.2 oli noin kaksi kertaa muita suurempi** (kymmenen mekanismia yhdessä versiossa). Se on jaettu kahtia: laatu (v0.2) ja kestävyys (v0.3).
-- **Existing Project Mode on aikaistettu** interaktiivisuuden edelle (v0.4), koska suurin osa oikeasta työstä on olemassa olevan koodin muuttamista ja koska Forgea voi sen jälkeen käyttää Forgen rakentamiseen.
-- **Arena ja rinnakkaisuus ovat viimeisenä ja ehdollisia** (v0.6).
+- **v0.0 vastasi halvalla kysymykseen**, kannattaako Engine rakentaa. Se tuotti virhelokin, eval-speksit, roolipromptit ja K4-vertailun (luku 18, v0.0).
+- **v0.1 on kevyt ydin**, mutta sen Engine ajaa työgraafia alusta asti. Peräkkäinen build on samanaikaisuuskatto 1, joten samanaikaisuus ja dynaaminen suunnitelma eivät myöhemmin muuta ytimen rakennetta.
+- **Samanaikaisuus ja dynaaminen orkestrointi on aikaistettu** (v0.2 ja v0.3). K4:ssä yksi ohuen version ajo kesti 15–30 minuuttia ja maksoi 2–3 kertaa haaran B verran, ja vertailun 27 ajoa veivät noin viikon käyttörajojen takia. Kokonaisaika on siis käytännössä pullonkaula sekä käytössä että mittaamisessa.
+- **Kestävyys (v0.4) tulee orkestroinnin jälkeen**, koska virheluokitus, eskalointi ja rajatauot on helpompi rakentaa kerran samanaikaisen ajoittajan päälle kuin ensin peräkkäiselle ja sitten uudelleen.
+- **Existing Project Mode (v0.5) tulee interaktiivisuuden edelle**, koska suurin osa oikeasta työstä on olemassa olevan koodin muuttamista ja koska Forgea voi sen jälkeen käyttää Forgen rakentamiseen.
+- **Arena on viimeisenä ja ehdollinen** (v0.7).
 
 | Versio | Sisältö lyhyesti | Virstanpylväitä (arvio) |
 | --- | --- | --- |
 | v0.0 | Virheloki, eval-speksit, ohut versio, ensimmäinen vertailu | 4 |
-| v0.1 | Ydin: Engine, kevyt suunnitelma, peräkkäinen build, portit | 8 |
-| v0.2 | Laatu: skeleton, test-first, Reviewer, IMPROVE | 5 |
-| v0.3 | Kestävyys: virheluokitus, eskalointi, poikkeamat, rajatauot, rollback | 6 |
-| v0.4 | Existing Project Mode | 4 |
-| v0.5 | Interaktiivisuus ja käyttöliittymäprojektit | 6 |
-| v0.6 | Arena ja rinnakkaisuus (ehdollinen) | 6–8 |
+| v0.1 | Ydin: Engine ja työgraafi, perustason suunnitelma, peräkkäinen build, portit, savuajot | 8 |
+| v0.2 | Laatu ja samanaikaisuus: skeleton, test-first samanaikaisesti toteutuksen kanssa, Reviewer, IMPROVE, worktreet ja yhdistämisjono | 6 |
+| v0.3 | Dynaaminen orkestrointi: PM:n työsuunnitelma, perustasot, rinnakkaiset Implementerit, uudelleensuunnittelu; tarkistuspiste 1 | 6 |
+| v0.4 | Kestävyys: virheluokitus, eskalointi, poikkeamat, rajatauot, rollback | 6 |
+| v0.5 | Existing Project Mode; tarkistuspiste 2 | 5 |
+| v0.6 | Interaktiivisuus ja käyttöliittymäprojektit | 6 |
+| v0.7 | Arena (ehdollinen) | 5–7 |
 
 1. **v0.0 — Havainnot ja ohut versio (ei Engineä)**
    - Sisältö: virheloki 5–6 oikeasta promptista tavallisella Claude Codella; vertailuspeksit CLI-työkalulle ja CRUD-API:lle sekä holdout-speksi verkkosovellukselle, jota promptien kirjoittaja ei ole nähnyt, intake-vastauksineen ja piilotettuine testisarjoineen; pisteytysskripti; ohut versio, jossa roolit (Prompt Reader, Architect, Critic, Test Author, Implementer, Reviewer) ovat Claude Code -agentteja, polkurajat hookeja, portit yksi skripti ja vaiheiden järjestys lyhyt ajoskripti; ensimmäinen kolmen haaran vertailu.
    - DoD: `evals/failures.md` ja `evals/mechanisms.md` kirjoitettu; piilotetut testisarjat tarkistettu yhtä käsin läpikäytyä toteutusta vasten; vertailu (3 haaraa, 3 speksiä, 3 toistoa) tallennettu ja arvioitu.
    - Päätös: jos ohut versio ei voita haaraa B piilotetulla testisarjalla yhdelläkään speksillä, Engineä ei rakenneta ennen kuin prosessi on korjattu. Jos se voittaa, v0.1–v0.2 toteuttavat ne mekanismit, joiden hyöty näkyi.
+   - Toteutunut päätös (2026-11-27): ohut versio ei voittanut haaraa B millään speksillä (25/27 ajoa; task-flow B-2 ja B-3 jäivät ajamatta käyttörajan takia). Haarat B ja C olivat lähellä 100 %:a kaikilla speksillä, joten speksit eivät erotelleet niitä. Käyttäjä päätti jatkaa Enginen rakentamista: cli-bankin prosessivirheet korjattiin jo versiossa 0.0.1-thin, ja Enginen arvoa mitataan tarkistuspisteessä 1 vaikeammilla speksillä sekä ajan ja käytön osalta.
 2. **v0.1 — Ydin**
-   - Sisältö: `shared`, `state` (atomiset kirjoitukset ja append-only loki), `runtime` (molemmat toteutukset, session jatkaminen), tilakone kokoprofiileineen, rivipohjainen CLI (`/intake`, `/plan`, `/approve`, `/build`, `/status`, `/budget`, `/resume`, `/stop`), INTAKE → SPEC → kevyt suunnitelma → APPROVE → peräkkäinen build jatkuvalla Implementer-sessiolla → deterministiset portit → DONE, polkurajat ja diff-tarkistus, mekanismiliput, agenttiajojen enimmäismäärät, loppuraportti Mikä löysi minkä -taulukolla, peruskontti ja `forge`-käynnistyskomento (kansioeristys, ei vielä verkkorajausta).
+   - Sisältö: `shared`, `state` (atomiset kirjoitukset ja append-only loki), `runtime` (molemmat toteutukset, session jatkaminen), tilakone kokoprofiileineen, työgraafi ja ajoittaja (samanaikaisuuskatto 1), deterministinen perustaso ja perustason työsuunnitelma (luku 9), rivipohjainen CLI (`/intake`, `/plan`, `/approve`, `/build`, `/status`, `/budget`, `/resume`, `/stop`), INTAKE → SPEC → kevyt suunnitelma → APPROVE → build jatkuvalla Implementer-sessiolla → deterministiset portit → DONE, polkurajat ja diff-tarkistus, mekanismiliput, agenttiajojen enimmäismäärät, loppuraportti Mikä löysi minkä -taulukolla, peruskontti ja `forge`-käynnistyskomento (kansioeristys, ei vielä verkkorajausta), savuajojen ajoskripti ja ensimmäinen savuspeksi.
    - Rajaukset: rajavirhe ja loppuneet yritykset pysäyttävät ajon ja odottavat käyttäjää. Sessio vaihtuu vain tehtäväryhmän vaihtuessa, ilman siirtomuistiota.
-   - DoD: CLI-työkalun vertailuspeksi menee läpi alusta loppuun S-profiililla; tilasiirtymien, porttien ja diff-tarkistuksen yksikkötestit vihreänä; kolmen haaran eval tehty ja kirjattu; loppuraportista näkee ilman lokeja, mikä mekanismi löysi kunkin ongelman.
-   - Jos Forge ei tässä vaiheessa ole piilotetulla testisarjalla vähintään yhtä hyvä kuin haara B ja v0.0:n ohut versio, prosessi korjataan ennen kuin ominaisuuksia lisätään.
-3. **v0.2 — Laatu**
-   - Sisältö: SKELETON-vaihe ja skeleton-tarkistus, test-first-hyväksymistestit rajapintasopimuksesta ja tarkistus, että testi epäonnistuu ennen toteutusta, Reviewer (myös testien pätevyys), IMPROVE-silmukka, Implementerin havainnointi (sovelluksen ajo ja lokit), siirtomuistiot ja session vaihto kontekstirajalla, checkpointit ja automaattinen palautus.
-   - DoD: CRUD-API-speksi menee läpi M-profiililla; skenaariotestit kattavat IMPROVE-silmukan ja session vaihdon; ablaatioajo tehty lipuille `testFirst` ja `reviewer`.
-4. **v0.3 — Kestävyys**
-   - Sisältö: virheluokitus, eskalointiportaat, poikkeamaprosessi ja vaikutusanalyysi, tokenibudjetit ja huomiobudjetin niputus, `PAUSED_LIMIT` ja automaattinen jatko, `/rollback`, tilan rakentaminen lokista, nauhoitus ja toistotestit, verkkorajaus, `/metrics`-perusnäkymä.
-   - DoD: skenaariotestit kattavat eskaloinnin, poikkeaman, rajatauon ja rollbackin; keskeytetty ajo jatkuu uudelleenkäynnistyksen jälkeen ilman tilan menetystä; verkkorajaus todennettu; CRUD-API-speksin eval-tulos ei heikkene v0.2:sta.
-5. **v0.4 — Existing Project Mode**
+   - DoD: CLI-savuspeksi ja cli-bank-vertailuspeksi menevät läpi alusta loppuun S-profiililla; tilasiirtymien, ajoittajan, perustason, porttien ja diff-tarkistuksen yksikkötestit vihreänä; komponenttisavut jokaiselle v0.1:n roolille vihreänä; loppuraportista näkee ilman lokeja, mikä mekanismi löysi kunkin ongelman.
+3. **v0.2 — Laatu ja samanaikaisuus**
+   - Sisältö: SKELETON-vaihe ja skeleton-tarkistus; test-first-hyväksymistestit rajapintasopimuksesta samanaikaisesti toteutuksen kanssa ja tarkistus, että testi epäonnistuu perustaa vasten; worktree jokaiselle kirjoittavalle työyksikölle ja yhdistämisjono; Reviewer (myös testien pätevyys) tehtävä kerrallaan heti yhdistämisen jälkeen ja loppureview; IMPROVE-silmukka; Implementerin havainnointi (sovelluksen ajo ja lokit); siirtomuistiot ja session vaihto kontekstirajalla; checkpointit ja automaattinen palautus.
+   - DoD: CRUD-API-speksi (library-api) menee läpi M-profiililla; skenaariotestit kattavat samanaikaisen Test Authorin ja Implementerin, yhdistämiskonfliktin, IMPROVE-silmukan ja session vaihdon; päästä päähän -savu näyttää tapahtumalokissa päällekkäiset agenttiajot; seinäkelloaika on pienempi kuin samalla speksillä samanaikaisuuskatolla 1.
+4. **v0.3 — Dynaaminen orkestrointi**
+   - Sisältö: PM:n työsuunnitelma (`WorkPlan`) ja sen validointi perustasoja vasten; profiilin valinta perustason ympäriltä; valinnaiset työyksiköt (ylimääräinen kritiikki, spike, UI-review); rinnakkaiset Implementerit omilla sessioillaan; uudelleensuunnittelu rajakohdissa tapahtumien jälkeen; `mechanisms.dynamicPlan`; työsuunnitelman versiot loppuraportissa; uusi, vaikeampi vertailuspeksi ja sen piilotettu testisarja (erillisessä sessiossa, luku 14).
+   - DoD: skenaariotestit kattavat hylätyn ja hyväksytyn työsuunnitelman, katon ylityksen, pakollisen työyksikön poiston yrityksen ja uudelleensuunnittelun; päästä päähän -savu ajaa vähintään kaksi Implementeriä samaan aikaan; tarkistuspiste 1 ajettu (luku 14).
+   - Tarkistuspiste 1: kolme haaraa, vähintään kaksi speksiä (joista yksi uusi ja vaikeampi), kolme toistoa sekä ablaatiot lipuille `dynamicPlan` ja samanaikaisuudelle (katto 1 vs. oletus). Jos Forge ei voita haaraa B piilotetulla testisarjalla yhdelläkään speksillä eikä ole selvästi nopeampi kuin ohut versio, prosessi korjataan ennen kuin ominaisuuksia lisätään.
+5. **v0.4 — Kestävyys**
+   - Sisältö: virheluokitus, eskalointiportaat, poikkeamaprosessi ja vaikutusanalyysi, tokenibudjetit ja huomiobudjetin niputus, `PAUSED_LIMIT` ja automaattinen jatko samanaikaiselle ajoittajalle, `/rollback`, tilan rakentaminen lokista, nauhoitus ja toistotestit, verkkorajaus, `/metrics`-perusnäkymä.
+   - DoD: skenaariotestit kattavat eskaloinnin, poikkeaman, rajatauon kesken samanaikaisten työyksiköiden ja rollbackin; keskeytetty ajo jatkuu uudelleenkäynnistyksen jälkeen ilman tilan menetystä; verkkorajaus todennettu; päästä päähän -savut eivät heikkene v0.3:sta.
+6. **v0.5 — Existing Project Mode**
    - Sisältö: Explorerin koodikanta-analyysi, nykyisten konventioiden tunnistus `conventions.md`:ksi, Prompt Readerin kysymykset ristiriidoista koodikannan kanssa, regressiotestien ajo ennen ja jälkeen muutosten.
-   - DoD: muutosspeksi olemassa olevaan projektiin menee läpi ilman regressioita; vähintään yksi v0.5:n virstanpylväs on toteutettu Forgella Forgen omassa repositoriossa, ja havainnot on kirjattu virhelokiin.
-6. **v0.5 — Interaktiivisuus ja käyttöliittymäprojektit**
-   - Sisältö: taustalla ajettava Engine, PM-sessio, `ChangeRequest`-jono, keskustelu buildin aikana, Ink-näkymä, `/tasks`, `/explain`, `/decisions`, UI-review ja Implementerin kuvakaappaukset, L-profiili.
+   - DoD: muutosspeksi olemassa olevaan projektiin menee läpi ilman regressioita; vähintään yksi v0.6:n virstanpylväs on toteutettu Forgella Forgen omassa repositoriossa, ja havainnot on kirjattu virhelokiin; tarkistuspiste 2 ajettu.
+   - Tarkistuspiste 2: kuten tarkistuspiste 1, lisäksi muutosspeksi olemassa olevaan projektiin ja ablaatiot mekanismeille, jotka ovat yhä tilassa "ei näyttöä".
+7. **v0.6 — Interaktiivisuus ja käyttöliittymäprojektit**
+   - Sisältö: taustalla ajettava Engine, PM-sessio keskusteluun, `ChangeRequest`-jono, keskustelu buildin aikana, Ink-näkymä samanaikaisista työyksiköistä, `/tasks`, `/explain`, `/decisions`, UI-review ja Implementerin kuvakaappaukset, L-profiili.
    - DoD: käyttäjä lähettää muutospyynnön kesken buildin, ja se näkyy hyväksymiskriteereissä ja toteutuksessa ilman buildin uudelleenkäynnistystä; SaaS-speksi menee läpi L-profiililla.
-7. **v0.6 — Arena ja rinnakkaisuus (ehdollinen)**
-   - Edellytys: Arena rakennetaan vain, jos aiempien versioiden eval-tulokset osoittavat, että piilotetun testisarjan virheet tai sokkoreviewerin löydökset johtuvat suunnitelman päätöksistä. Rinnakkaisuus rakennetaan vain, jos kokonaisaika on käytännössä pullonkaula. Päätökset tehdään erikseen.
-   - Sisältö: `/plan` Arena-muodossa, epätavalliset ehdottajat, diversiteettitarkistus, spiket, red team -linssit, tuomaristo, päätöskohtaiset miniväittelyt, rinnakkaiset lehtitehtävät worktreeissä, Arenan analytiikka `/metrics`-näkymässä.
-   - DoD: `/plan-hard` ajettu vähintään kolmelle speksille, ja analytiikka näyttää voittajan tyypin ja baseline-vertailun; Arena on oletuksena päällä vain, jos se parantaa piilotetun testisarjan tulosta kevyeen suunnitelmaan verrattuna vähintään yhdellä speksillä; rinnakkainen build tuottaa saman porttituloksen kuin peräkkäinen.
+8. **v0.7 — Arena (ehdollinen)**
+   - Edellytys: Arena rakennetaan vain, jos tarkistuspisteiden eval-tulokset osoittavat, että piilotetun testisarjan virheet tai sokkoreviewerin löydökset johtuvat suunnitelman päätöksistä.
+   - Sisältö: `/plan` Arena-muodossa, epätavalliset ehdottajat, diversiteettitarkistus, spiket, red team -linssit, tuomaristo, päätöskohtaiset miniväittelyt, Arenan analytiikka `/metrics`-näkymässä.
+   - DoD: `/plan-hard` ajettu vähintään kolmelle speksille, ja analytiikka näyttää voittajan tyypin ja baseline-vertailun; Arena on oletuksena päällä vain, jos se parantaa piilotetun testisarjan tulosta kevyeen suunnitelmaan verrattuna vähintään yhdellä speksillä.
 
 **Jokaisen version työtapa**
 
-Jokainen versio toteutetaan samalla kaavalla: tarkista tämä määrittely, suunnittele version toteutus, toteuta, testaa, aja riippumaton review, korjaa löydökset, dokumentoi ja aja eval. Määrittelyn muutokset päivitetään tähän dokumenttiin ennen toteutusta.
+Jokainen versio toteutetaan samalla kaavalla: tarkista tämä määrittely, suunnittele version toteutus, toteuta, testaa yksikkö- ja skenaariotesteillä, aja savuajot, aja riippumaton review, korjaa löydökset ja dokumentoi. Tarkistuspisteversioissa (v0.3 ja v0.5) ajetaan lisäksi eval. Määrittelyn muutokset päivitetään tähän dokumenttiin ennen toteutusta.
 
 **Rakentaminen Claude Codella**
 
@@ -919,7 +1001,7 @@ Forgea ei rakenneta yhdellä promptilla. Jokainen versio jaetaan virstanpylväis
 - Forgen repositorion `CLAUDE.md` viittaa tähän määrittelyyn ja kertoo, mikä virstanpylväs on menossa. Jokainen sessio lukee vain määrittelyn sen kannalta olennaiset luvut.
 - Session prompti: "Toteuta virstanpylväs MX määrittelyn mukaisesti. Suunnittele ensin, toteuta, testaa ja raportoi DoD:n täyttyminen. Älä toteuta myöhempien virstanpylväiden asioita."
 - Jos toteutus paljastaa määrittelyssä virheen, Claude Code pysähtyy ja ehdottaa muutosta tähän dokumenttiin. Määrittelystä ei poiketa hiljaa.
-- Versioiden v0.2–v0.6 ensimmäinen sessio ehdottaa vastaavan virstanpylväsjaon, ja käyttäjä hyväksyy sen ennen toteutusta.
+- Versioiden v0.2–v0.7 ensimmäinen sessio ehdottaa vastaavan virstanpylväsjaon, ja käyttäjä hyväksyy sen ennen toteutusta.
 
 **v0.0:n virstanpylväät**
 
@@ -937,15 +1019,15 @@ Forgea ei rakenneta yhdellä promptilla. Jokainen versio jaetaan virstanpylväis
 | M1 | Monorepo, `shared`-paketti: Zod-skeemat (luku 4), konfiguraation lataus, mekanismiliput ja kokoprofiilit | Skeemojen ja konfiguraation yksikkötestit vihreänä |
 | M2 | `state`-paketti: `.forge/`-tiedostot, atomiset kirjoitukset, tapahtumaloki gitin ulkopuolella | Testit, myös keskeytetty kirjoitus |
 | M3 | `runtime`-paketti: `AgentRuntime`, `ScriptedRuntime`, `SdkRuntime` tilausautentikoinnilla, tulosten validointi, käytön kirjaus, session jatkaminen | Skenaariotestit vihreänä; yksi oikea savutestiajo palauttaa skeeman mukaisen tuloksen ja jatkaa samaa sessiota toisessa kutsussa |
-| M4 | `engine`-ydin: tilasiirtymät profiileineen, tehtävägraafi, Gate Runner, polkurajat, hookit ja ajon jälkeinen diff-tarkistus | Skenaariotestit `ScriptedRuntime`-vastauksilla; kielletty kirjoitus estyy myös shell-komennolla tehtynä |
+| M4 | `engine`-ydin: tilasiirtymät profiileineen, työgraafi ja ajoittaja (katto 1), deterministinen perustaso ja perustason työsuunnitelma, Gate Runner, polkurajat, hookit ja ajon jälkeinen diff-tarkistus | Skenaariotestit `ScriptedRuntime`-vastauksilla; ajoittaja noudattaa riippuvuuksia ja kirjoitusalueita; kielletty kirjoitus estyy myös shell-komennolla tehtynä |
 | M5 | Peruskontti ja `bin/forge`: kuva, kansion liitos, erillinen agenttikäyttäjä, tokenin välitys | `forge` käynnistyy tyhjässä kansiossa; kansioeristys ja tiedosto-oikeudet todennettu |
 | M6 | Rivipohjainen CLI, INTAKE kokoprofiilin ehdotuksineen ja SPEC (Prompt Reader, Spec Analyst) | Oikea ajo tuottaa `questions.json`-, `spec.md`- ja `requirements.yaml`-tiedostot |
 | M7 | Kevyt suunnitelma, APPROVE-yhteenveto, peräkkäinen build jatkuvalla Implementer-sessiolla, portit, loppuraportti | CLI-työkalun vertailuspeksi menee läpi alusta loppuun |
-| M8 | Kolmen haaran eval-ajo ja vertailu v0.0:n tuloksiin | Tulokset tallennettu `evals/results/`-hakemistoon ja arvioitu |
+| M8 | Savuajot: `evals/smoke/run.sh`, CLI-savuspeksi näkyvine tarkistuksineen, komponenttisavut v0.1:n rooleille | Päästä päähän -savu ja komponenttisavut vihreänä; tulokset `evals/smoke/results/`-hakemistossa |
 
 ## 19. Projektitilat, rajaukset ja myöhemmät laajennukset
 
-Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existing Project Mode v0.4:ssä.
+Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existing Project Mode v0.5:ssä.
 
 - **Greenfield Mode:** Forge valitsee teknologiat, arkkitehtuurin ja kansiorakenteen vapaasti vaatimusten ja kriteerien perusteella.
 - **Existing Project Mode:** Explorer analysoi koodikannan, tunnistaa pinon ja nykyiset konventiot ja tuottaa niistä `conventions.md`:n. Suunnittelu säilyttää toimivat ratkaisut, ja ne kirjataan kriteereihin rajoitteiksi. Regressiotestit ajetaan ennen muutoksia ja niiden jälkeen.
@@ -954,7 +1036,7 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 
 - Ei web-käyttöliittymää. Arkkitehtuuri tukee sitä tapahtumalokin ja Enginen rajapinnan kautta.
 - Ei SQLiteä. Tiedostot ja tapahtumaloki riittävät yhden käyttäjän käyttöön; siirtymä on mahdollinen, koska kaikki kirjoitukset kulkevat `state`-paketin kautta.
-- Ei dynaamisesti luotavia erikoisagentteja. Uusi rooli lisätään promptitiedostona ja otetaan käyttöön vasta, kun eval osoittaa sen hyödyn.
+- Ei ajon aikana luotavia uusia rooleja. PM kokoaa työsuunnitelman roolikatalogin rooleista (luku 9). Uusi rooli lisätään promptitiedostona, ja sen hyöty todennetaan seuraavassa tarkistuspisteessä.
 - Ei automaattista sääntöjen muokkausta. Analytiikka ehdottaa muutoksia, ja käyttäjä hyväksyy ne.
 - Ei tuotantodeployta. Forge tuottaa prototyypin ja käynnistysohjeet.
 
@@ -980,6 +1062,13 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Läpinäkyvyys (luku 13):** loppuraportin Mikä löysi minkä -taulukko.
 - **Suunnittelu (luku 8):** kevyt suunnitelma oletukseksi, Arena ehdolliseksi.
 - **Toteutusvaiheet (luku 18):** uusi v0.0, kevennetty v0.1, v0.2 jaettu kahtia, Existing Project Mode aikaistettu, Arena ja rinnakkaisuus viimeiseksi. Kokoarvio 6–10 tuhatta riviä.
+
+### v1.2: dynaaminen orkestrointi ja kevyempi eval (2026-11-27)
+
+- **Orkestrointi (luvut 1, 2, 5, 6 ja 9):** kiinteä vaiheputki korvataan työgraafilla. PM kokoaa työsuunnitelman (`WorkPlan`) roolikatalogista. Engine laskee deterministisen perustason, validoi suunnitelman lattiaa ja kattoja vasten ja ajaa riippumattomat työyksiköt samanaikaisesti omissa worktreeissään. Test Author ja Implementer työskentelevät samanaikaisesti, Reviewer tarkistaa tehtäviä yhdistämisen jälkeen, ja useampi Implementer voi toteuttaa eri tehtäviä yhtä aikaa. Uusi lippu `dynamicPlan` ja asetus `orchestration.maxConcurrency`.
+- **Eval (luvut 1, 14 ja 15):** täysi vertailu vain tarkistuspisteissä (v0.3 ja v0.5), vaikeampi speksi tarkistuspisteeseen, haaran A tulosten uudelleenkäyttö. Versioiden välillä komponentti- ja päästä päähän -savuajot savuspekseillä ilman piilotettuja testisarjoja. Mekanismi voi tulla versioon ilman eval-näyttöä, jos se merkitään rekisteriin ja todennetaan seuraavassa tarkistuspisteessä. Kompromissi jatkuvaan mittaamiseen on tietoinen: versioiden välillä tiedetään vain, toimiiko muutos, ei sitä, parantaako se tulosta.
+- **Toteutusvaiheet (luku 18):** kahdeksan vaihetta. Samanaikaisuus v0.2:ssa, dynaaminen orkestrointi v0.3:ssa, kestävyys v0.4:ssä, Existing Project Mode v0.5:ssä, interaktiivisuus v0.6:ssa ja Arena v0.7:ssä. Rinnakkaisuus ei ole enää ehdollinen. v0.1:n eval-virstanpylväs M8 korvataan savuajoilla.
+- **v0.0:n päätös (luku 18):** K4 päätettiin 25/27 ajoon. Ohut versio ei voittanut haaraa B, ja käyttäjä päätti jatkaa Enginen rakentamista.
 
 ### Tarkennukset K4:n osan 1 jälkeen (2026-11-18)
 

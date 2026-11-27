@@ -4,18 +4,18 @@ Forge on henkilökohtainen, autonominen ohjelmistokehityksen harness, joka raken
 
 ## Määrittely
 
-- `docs/SPEC.md` (v1.1) on auktoritatiivinen tekninen määrittely. Lue siitä vain nykyisen virstanpylvään kannalta olennaiset luvut. Luku 20 listaa muutokset v1:stä.
+- `docs/SPEC.md` (v1.2) on auktoritatiivinen tekninen määrittely. Lue siitä vain nykyisen virstanpylvään kannalta olennaiset luvut. Luku 20 listaa muutokset v1:stä ja v1.1:stä.
 - Älä poikkea määrittelystä hiljaa. Jos toteutus paljastaa määrittelyssä virheen, ristiriidan tai puutteen: pysähdy, kuvaa ongelma ja ehdota muutosta `docs/SPEC.md`:hen. Jatka vasta, kun muutos on hyväksytty.
 - `docs/PROGRESS.md` kertoo valmiit virstanpylväät, tehdyt päätökset ja avoimet asiat. Päivitä se jokaisen session lopussa.
 
 ## Nykyinen virstanpylväs
 
-Versio: v0.0 (havainnot ja ohut versio, ei Engineä)
-Virstanpylväs: K4 (ks. SPEC luku 18, taulukko "v0.0:n virstanpylväät")
+Versio: v0.1 (ydin)
+Virstanpylväs: M1 (ks. SPEC luku 18, taulukko "v0.1:n virstanpylväät"). v0.0 päätettiin 2026-11-27.
 
 Toteuta vain nykyinen virstanpylväs. Älä rakenna myöhempien virstanpylväiden ominaisuuksia "valmiiksi". Rajapinnat saavat kuitenkin varautua niihin siten kuin määrittely kuvaa.
 
-Versiosta toiseen siirrytään vasta, kun edellisen Definition of Done täyttyy ja eval-ajo on tehty. v0.0:n lopussa (K4) käyttäjä päättää eval-tulosten perusteella, rakennetaanko Engine. Älä aloita v0.1:tä ennen tätä päätöstä.
+Versiosta toiseen siirrytään, kun edellisen Definition of Done täyttyy ja savuajot menevät läpi. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa (SPEC luvut 14 ja 18). Käyttäjä päätti 2026-11-27 rakentaa Enginen K4:n tulosten jälkeen.
 
 ## Työtapa jokaisessa sessiossa
 
@@ -40,10 +40,12 @@ v0.0 ei sisällä TypeScript-monorepoa eikä Engineä. Sen tuotokset ovat:
 
 - Piilotettu testisarja on ensisijainen mittari. Vertailtava haara (tavallinen Claude Code, ohut versio tai Forge) ei saa koskaan nähdä `evals/hidden/`-hakemistoa: sitä ei anneta syötteeksi, ei liitetä konttiin eikä kopioida ajohakemistoon. Pisteytys ajetaan erikseen ajon jälkeen.
 - Kolme haaraa: (A) tavallinen Claude Code alkuperäisellä promptilla, (B) tavallinen Claude Code hyväksytyllä `spec.md`:llä, (C) ohut versio tai Forge.
-- Vähintään 3 toistoa haaraa ja speksiä kohti. Raportoi mediaani ja vaihteluväli. Ero, joka on pienempi kuin haaran oma vaihteluväli, ei ole tulos, äläkä raportoi sitä voittona.
+- Tarkistuspisteen evalissa vähintään 3 toistoa haaraa ja speksiä kohti. Raportoi mediaani ja vaihteluväli. Ero, joka on pienempi kuin haaran oma vaihteluväli, ei ole tulos, äläkä raportoi sitä voittona.
 - Älä muuta piilotettua testisarjaa sen jälkeen, kun ensimmäinen vertailuajo on tehty, ilman käyttäjän hyväksyntää. Muutos mitätöi aiemmat tulokset.
 - Tallenna jokaiseen tulokseen Forgen versio, promptien versiot, mallit ja mekanismiliput.
 - Eval-ajot kuluttavat tilauksen käyttörajoja. Kerro etukäteen ajojen määrä ja odota hyväksyntä.
+- Savuajot (SPEC luku 15) ovat kehityksen ensisijainen tarkistus versioiden välillä. Ne käyttävät savuspeksejä (`evals/smoke/`), eivät piilotettuja testisarjoja, joten niiden tulosten perusteella saa muokata promptteja ja prosessia. Kerro virstanpylvään suunnitelmassa savuajojen määrä; sen jälkeen ne saa ajaa ilman erillistä hyväksyntää.
+- Versioiden välillä ei ajeta vertailua. Älä raportoi savuajon tulosta laatuparannuksena tavalliseen Claude Codeen verrattuna.
 - Älä muokkaa Forgen promptteja (`prompts/`) tai prosessia (`thin/`, myöhemmin `packages/`) piilotettujen testisarjojen tai holdout-speksien sisällön perusteella. Perustele promptimuutos virhelokilla (`evals/failures.md`) tai eval-tulosten yhteenvedolla, ja kirjaa se `prompts/CHANGELOG.md`:hen.
 - Sessio, joka kirjoittaa tai lukee `evals/hidden/`-sisältöä tai holdout-speksiä, ei muokkaa samassa sessiossa `prompts/`- tai `thin/`-hakemistoa. Tee tällaiset muutokset omassa sessiossaan.
 
@@ -57,6 +59,7 @@ v0.0 ei sisällä TypeScript-monorepoa eikä Engineä. Sen tuotokset ovat:
 - Vain `state`-paketti kirjoittaa `.forge/`-tiedostoihin. Kirjoitukset ovat atomisia. Tapahtumaloki ja transkriptit ovat `.forge/log/`-hakemistossa gitin ulkopuolella.
 - Jokainen mekanismi on kytkettävissä pois `mechanisms`-lipulla (SPEC luku 14). Turvarajat ja APPROVE eivät ole lippuja.
 - Polkurajat valvotaan kolmella kerroksella: tiedosto-oikeudet, `canUseTool` ja ajon jälkeinen diff-tarkistus (SPEC luku 12). Diff-tarkistus on pakollinen jokaisen agenttiajon jälkeen.
+- Engine ajaa työgraafia (SPEC luku 9): riippumattomat työyksiköt samanaikaisesti, jokainen kirjoittava työyksikkö omassa worktreessään, yhdistäminen yksi kerrallaan porttien kautta. PM:n työsuunnitelma validoidaan aina deterministisiä perustasoja vasten.
 - Implementer jatkaa samaa sessiota tehtäväryhmän sisällä. Tarkistavat roolit (Reviewer, Test Author, Critic) aloittavat aina tyhjällä kontekstilla.
 - Jokaisella löydöksellä on `mechanism`-kenttä, ja loppuraportissa on Mikä löysi minkä -taulukko.
 - Testit: Vitest. Testit sijaitsevat paketin `test/`-hakemistossa tai `tests/scenarios/`-hakemistossa.
@@ -70,8 +73,8 @@ v0.0 ei sisällä TypeScript-monorepoa eikä Engineä. Sen tuotokset ovat:
 
 - Älä lisää riippuvuuksia, joita määrittely ei mainitse, kysymättä.
 - Älä lisää SQLiteä, HTTP-palvelinta, WebSocketia tai web-UI:ta (rajattu pois v1:stä).
-- Älä rakenna ennen niiden versiota: Ink-käyttöliittymää tai PM-sessiota (v0.5), Arenaa tai rinnakkaista buildia (v0.6, ehdollinen), verkkorajausta, nauhoitusta tai tilan rakentamista lokista (v0.3).
-- Älä lisää mekanismia, jolla ei ole riviä virhelokissa tai eval-näyttöä (SPEC luku 14).
+- Älä rakenna ennen niiden versiota: samanaikaisia työyksiköitä ja worktreetä (v0.2), PM:n työsuunnitelmaa ja rinnakkaisia Implementereitä (v0.3), verkkorajausta, nauhoitusta tai tilan rakentamista lokista (v0.4), Ink-käyttöliittymää tai PM-keskustelua (v0.6), Arenaa (v0.7, ehdollinen).
+- Älä lisää mekanismia ilman perustetta virhelokissa tai mitatussa kustannuksessa, lippua ja riviä `evals/mechanisms.md`:ssä. Merkitse näytöttä lisätty mekanismi tilaan "ei näyttöä" (SPEC luku 14).
 - Älä jaa Docker-socketia äläkä käytä privileged-tilaa.
 - Älä muuta testejä vain siksi, että ne saadaan menemään läpi.
 

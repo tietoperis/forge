@@ -1,0 +1,116 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "ambiguity",
+      "impact": "scope",
+      "question": "What should happen when a user deletes a project that still has tasks? (a) Delete the project and all its tasks (cascade), or (b) refuse with 409 until the tasks are removed or moved.",
+      "suggestedAnswer": "(a) Cascade. DELETE /api/projects/{id} returns 204 and removes all of the project's tasks. The UI confirmation dialog says how many tasks will be deleted. 409 is not used for this.",
+      "rationale": "The prompt only asks that deletion be handled 'consistently' with no orphans, and both options meet that. The contract allows 409, so either is possible, and the choice changes what users and tests see."
+    },
+    {
+      "id": "Q2",
+      "category": "gap",
+      "impact": "scope",
+      "question": "When is seed data inserted? Only when the database file and schema are first created, or whenever the database has no projects? Should there be a way to start with an empty database, for example SEED=false?",
+      "suggestedAnswer": "Seed only when `npm start` creates a new database (new file or empty schema). It never re-seeds, even if the user later deletes everything. An optional env var `SEED=false` skips seeding so tests can start empty. By default seeding is on.",
+      "rationale": "The contract puts all initialisation on `npm start` with no separate seed command. A fresh DATABASE_PATH would therefore always contain 3 projects and 12 tasks. That affects empty states and any test that expects exact counts."
+    },
+    {
+      "id": "Q3",
+      "category": "ambiguity",
+      "impact": "detail",
+      "question": "Two things are open. First, 'current date' for overdue: should it be today's date in UTC or in the server's local timezone? Second, does 'pending' mean every task that is not done (todo + in_progress), or only todo?",
+      "suggestedAnswer": "Overdue means dueDate < today's date in the server's local timezone (UTC in containers) and status ≠ done. A task due today is not overdue. Pending = todo + in_progress = taskCount − completedCount. Overdue tasks are also counted as pending.",
+      "rationale": "Timezone choice decides whether a task due today or yesterday is flagged near midnight. Pending can be defined two ways, and each gives a different dashboard number."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How strict should validation be? Should whitespace-only names and titles be rejected, with the length checked after trimming? Do descriptions have a maximum length? Should invalid query parameter values (e.g. status=foo, dueFrom=2026-13-40, sort=bogus) return 400 or be ignored?",
+      "suggestedAnswer": "Trim names and titles, then require 1–100 characters (project name) or 1–150 (task title). Whitespace-only input gets 400. Descriptions are optional, at most 2000 characters, otherwise 400. Invalid status, priority, date or sort values in queries return 400. A projectId filter for a project that does not exist returns 200 with an empty array. A body projectId that does not exist (POST or PATCH task) returns 404, as the contract requires. Malformed due dates in a body return 400.",
+      "rationale": "These rules decide which inputs are accepted or rejected, and the tests check exactly that."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "detail",
+      "question": "Which order and matching rules apply to these? (1) sort=priority: high first or low first? (2) Order when no sort is given. (3) Dashboard 'recent tasks': most recently created or most recently updated? (4) Search: case-insensitive substring?",
+      "suggestedAnswer": "(1) sort=priority goes high → medium → low, with ties broken by newest createdAt. (2) Default order is createdAt, newest first. (3) recentTasks are the 5 most recently created tasks. (4) Search is a case-insensitive substring match on the title. Leading and trailing whitespace in the search text is ignored, and an empty search means no filter.",
+      "rationale": "The contract names these options but not their direction or exact meaning. Each choice changes what the user sees for valid input."
+    },
+    {
+      "id": "Q6",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How should completionPercentage be rounded, and what value should a project with no tasks report?",
+      "suggestedAnswer": "Round to the nearest whole number (Math.round(completed / total × 100)). A project with 0 tasks reports 0.",
+      "rationale": "The contract only says 'number 0–100'. Tests of the completion percentage need one exact value, e.g. 1 of 3 done could be 33 or 33.33."
+    },
+    {
+      "id": "Q7",
+      "category": "ambiguity",
+      "impact": "scope",
+      "question": "Kanban: should we build drag-and-drop and also an accessible alternative, or only the accessible alternative (a status selector or move buttons on each card)?",
+      "suggestedAnswer": "Both. Drag-and-drop between columns using native HTML5 DnD. Each card also gets a keyboard-accessible status selector. Either way the status is saved through PATCH /api/tasks/{id}.",
+      "rationale": "The prompt prefers drag-and-drop but allows a fallback. Building both costs more but gives the most complete result."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "Cascade: delete the project and its tasks in a consistent transaction. Require explicit confirmation and tell the user that associated tasks will also be deleted.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Seed only when the database has not already been initialized with the seed data; never duplicate seed data on restart. Seed data should include at least two incomplete tasks with past due dates. Tests should not depend on seed data and create their own data.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "Use Europe/Helsinki as the timezone. Overdue means due date is strictly before today's date in Europe/Helsinki and status is not Done; a task due today is not overdue. Pending means any task not Done (Todo + In Progress), so overdue tasks are also pending.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "Trim project names before validation and persistence. Project descriptions are optional. Use your best judgement and state the assumption for the specific length limits and for invalid query parameter handling.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "(1) Priority sort is High, then Medium, then Low. (2) Default sort is newest updated first. (3) Recent tasks are the most recently created or updated, with the updated timestamp as the primary sort. (4) Search is case-insensitive on titles (mandatory); searching descriptions is an optional enhancement.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q6",
+      "answer": "Completion percentage is completed divided by total times 100; a project with no tasks shows 0%. Use your best judgement and state the assumption on rounding.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q7",
+      "answer": "Prefer drag and drop if a suitable implementation is straightforward; an accessible status selector or equivalent alternative is acceptable. Status changes are immediate with feedback, no confirmation.",
+      "source": "answers.md"
+    }
+  ],
+  "assumptions": [
+    "Single user with no authentication, accounts or multi-tenancy.",
+    "New tasks default to status 'todo' and priority 'medium' when these fields are omitted. Invalid status or priority values get 400.",
+    "Missing or empty description is stored and returned as an empty string. dueDate is null when omitted.",
+    "Editing a project or task (PATCH) sets updatedAt to the current time. createdAt never changes. A PATCH that changes projectId to an existing project moves the task.",
+    "Unknown project or task ids in the path return 404 with a JSON {error} body. Malformed JSON bodies return 400.",
+    "An empty PATCH body is accepted and returns 200 with the resource. updatedAt is not changed.",
+    "The Tasks view's due-date filter is a from/to date range that maps to dueFrom/dueTo. A filter tag or button for 'overdue only' is not required.",
+    "Filters and search update the list on the client through API calls, without a full page reload. A 'Clear filters' control resets all of them.",
+    "The frontend is a single-page app that the same Node process serves. Deep links such as /projects/1 and /tasks/5 load the UI.",
+    "The repository is treated as empty unless an existing structure is found. The stack is Node.js 24 with SQLite, as the contract fixes, and the frontend stack is chosen for simplicity.",
+    "Seed data has at least 3 projects and 12 tasks, mixed statuses and priorities, at least 2 overdue tasks, and some tasks with no due date. Due dates are computed relative to the start date, so overdue tasks stay overdue.",
+    "Dashboard byStatus and byPriority always include all three keys, with 0 when there are none.",
+    "The README documents setup, start-up, env vars (PORT, DATABASE_PATH, SEED), tests and architectural decisions."
+  ],
+  "sizeProfile": {
+    "size": "L",
+    "rationale": "A full-stack app with a multi-view responsive UI, a JSON HTTP API that the contract fixes, and a persistent SQLite database with seeding."
+  }
+}

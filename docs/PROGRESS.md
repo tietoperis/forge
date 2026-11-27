@@ -3,12 +3,13 @@
 ## Tila
 
 - **Versio:** v0.0 (havainnot ja ohut versio, ei Engineä)
-- **Valmiit virstanpylväät:** K1, K2, K3
-- **Käynnissä:** K4 (kolmen haaran vertailu: 3 haaraa × 3 speksiä × 3 toistoa = 27 ajoa, mekanismirekisteri `evals/mechanisms.md`, päätös jatkosta). Valmiina on 22/27 ajoa: cli-bank ja library-api kokonaan, task-flow osittain (tilanne 2026-11-19) (ks. `evals/k4/README.md` ja `evals/results/k4/README.md`). K4:n jälkeen v0.0 on valmis, ja käyttäjä päättää, rakennetaanko Engine (v0.1).
+- **Valmiit virstanpylväät:** K1, K2, K3, K4 (päätetty 2026-11-27, 25/27 ajoa). v0.0 on valmis.
+- **Seuraavaksi:** v0.1 M1. Ensimmäinen v0.1-sessio tarkistaa M1–M8-jaon SPEC v1.2:ta vasten (työgraafi M4:ssä, savuajot M8:ssa).
+- **Suunnitelma:** SPEC v1.2 (2026-11-27). Dynaaminen orkestrointi ja samanaikaiset agentit (v0.2–v0.3), täysi eval vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, savuajot versioiden välillä.
 
-## K4: kolmen haaran vertailu (käynnissä)
+## K4: kolmen haaran vertailu (päätetty 2026-11-27)
 
-**Valmistelu tehty 2026-11-17, ajot tekemättä.**
+**Päätetty 2026-11-27, 25/27 ajoa.** Tulokset: `evals/results/k4/README.md` ja `summary.md`; mekanismit: `evals/mechanisms.md`.
 
 | Asia | Tila | Näyttö |
 | --- | --- | --- |
@@ -22,8 +23,8 @@
 | Osa 1: cli-bank, 9 ajoa | **valmis 2026-11-18** | `evals/results/k4/README.md`, `summary.md`: mediaani A 82,9 %, B 100 %, C 97,1 %. B vs. A +17,1 pp on tulos, C vs. B −2,9 pp ei ole tulos (vaihteluväli 11,4 pp). Rajapintavirheitä 0 |
 | Ohuen version korjaus osan 1 havaintojen perusteella (0.0.1-thin) | **valmis 2026-11-18** | ks. alla "Prosessikorjaus 0.0.1-thin" |
 | Osa 2: library-api, 9 ajoa (0.0.1-thin) | **valmis 2026-11-19** | mediaani A 96,8 %, B 100 %, C 100 %. Yksikään ero ei ole tulos, koska kaikki haarat ovat lähellä kattoa. C-3 ja B-3 ajettiin uudelleen, koska C-3 oli pysähtynyt käyttörajaan |
-| Osat 3–4: task-flow, 9 ajoa (0.0.1-thin) | **kesken 2026-11-19 16.15** | Valmiina A-1–A-3 (mediaani 84,6 %, vaihteluväli 79,5–84,6 %) ja C-1 (100 %). C-2, C-3 ja B-1–B-3 ovat ajossa: silmukka ajaa ne ja odottaa käyttörajan yli (`~/forge-runs/k4/auto-logs`) |
-| Yhteenveto, `evals/mechanisms.md`, päätös | **tekemättä** | |
+| Osat 3–4: task-flow, 9 ajoa (0.0.1-thin) | **7/9, päätetty 2026-11-27** | mediaani A 84,6 % (79,5–84,6 %), B 100 % (vain B-1), C 100 % (92,3–100 %). B vs. A ja C vs. A +15,4 pp ovat tuloksia, C vs. B ei ole. B-2 ja B-3 pysähtyivät käyttörajaan, ja käyttäjä päätti olla ajamatta niitä |
+| Yhteenveto, `evals/mechanisms.md`, päätös | **valmis 2026-11-27** | `evals/results/k4/summary.md` ja `README.md` (osat 1–3, havainnot 1–8, päätös); `evals/mechanisms.md`; päätös myös SPEC luvussa 18 ja kohdassa Päätökset |
 | `thin/`-bugi (korjataan omassa sessiossaan) | avoin | `thin/lib/agent.mjs` ei tunnista viestiä "You've hit your session limit" rajavirheeksi, vaan ajo päätyy tilaan STOPPED. K4-työkalu kiertää tämän lukemalla pysähdyksen syyn (`evals/k4/lib/k4.mjs`) |
 
 **Osan 1 havainnot (yksityiskohdat: `evals/results/k4/README.md`)**
@@ -154,6 +155,13 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
 
 ## Päätökset
 
+**2026-11-27: jatko K4:n jälkeen (käyttäjän päätös)**
+
+- **Engine rakennetaan**, vaikka ohut versio ei voittanut haaraa B millään speksillä. Mediaanit A/B/C: cli-bank 82,9 / 100 / 97,1 %, library-api 96,8 / 100 / 100 %, task-flow 84,6 / 100 (1 ajo) / 100 %. Haarat B ja C olivat kaikilla speksillä katon tuntumassa, joten speksit eivät erotelleet orkestroinnin hyötyä. Intaken hyöty (B vs. A) näkyi cli-bankissa ja task-flow'ssa.
+- **K4 päätetään 25/27 ajoon.** Kaksi puuttuvaa B-ajoa eivät olisi muuttaneet johtopäätöstä, ja täysi vertailu vei käyttörajojen takia noin viikon.
+- **SPEC v1.2:** kiinteä vaiheputki korvataan työgraafilla. PM kokoaa työsuunnitelman roolikatalogista deterministisen perustason lattian ja kattojen sisällä, ja riippumattomat agentit työskentelevät samanaikaisesti: Test Author yhtä aikaa Implementerin kanssa, Reviewer heti yhdistämisen jälkeen ja useampi Implementer rinnakkain. Uusi versiojako on v0.1 ydin, v0.2 laatu ja samanaikaisuus, v0.3 dynaaminen orkestrointi, v0.4 kestävyys, v0.5 Existing Project Mode, v0.6 interaktiivisuus ja v0.7 Arena.
+- **Kevyempi mittaaminen (tietoinen kompromissi):** versioiden välillä ajetaan vain komponentti- ja päästä päähän -savuajoja savuspekseillä. Täysi kolmen haaran vertailu ajetaan tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja niissä on mukana ainakin yksi vaikeampi speksi. Mekanismi voi tulla versioon ilman eval-näyttöä, jos se merkitään rekisteriin tilaan "ei näyttöä".
+
 **K3**
 
 - **Rooleja ajetaan komennolla `claude -p --agents <roolit> --agent <rooli> --json-schema <skeema> --settings <hook>`** litteästi, eli jokainen rooli on oma prosessinsa. `StructuredOutput` lisätään jokaisen roolin työkaluihin; ilman sitä `--json-schema` ei palauta tulosta (todennettu savutestillä).
@@ -188,7 +196,7 @@ Testit: `node --test thin/test/*.test.mjs` → 15/15, `node thin/lint.mjs` → l
 
 ## Avoimet asiat
 
-- **K4:n ajot:** cli-bank ja library-api ovat valmiit, task-flow'sta puuttuu 5 ajoa. Tekemättä ovat myös yhteenveto, `evals/mechanisms.md` ja päätös. Ohje on tiedostossa `evals/k4/README.md`, ja tilan näkee komennolla `node evals/k4/status.mjs`.
+- **Avoin `thin/`-bugi:** `thin/lib/agent.mjs` ei tunnista viestiä "You've hit your session limit" rajaksi. Ohutta versiota ei enää ajeta K4:ssä, joten korjaus on tarpeen vain, jos sitä käytetään v0.1:n vertailukohtana.
 - **Ohuen version tunnetut puutteet K4:ää varten:** ajoa ei voi jatkaa keskeytyksen jälkeen, ja rajavirhe pysäyttää ajon (`PAUSED_LIMIT`, exit 3). *Hoidettu ajoskriptissä:* `evals/k4/run.sh` tunnistaa tilanteen (exit 3), ja toisto ajetaan alusta `--retry`-lipulla. Agenttiajojen katto skaalautuu 2026-11-18 alkaen tehtävien määrän mukaan (0.0.1-thin, `base` 20 + 3 per tehtävä, enintään 60).
 - **Piilotettujen sarjojen muutokset:** käyttäjä tarkisti sarjat 2026-11-17. Ensimmäisen K4-ajon jälkeen sarjaa ei saa muuttaa ilman hyväksyntää.
 - **Rajapinnan noudattaminen K4:ssä:** K1:n tuotokset saivat 0 pistettä, koska rajapintaa ei ollut annettu. K4:ssä jokainen haara saa `interface.md`:n. Jos haara silti rikkoo rajapinnan, tulos on 0, ja se on kirjattava erikseen, jotta rajapintavirhettä ei tulkita toiminnalliseksi virheeksi.

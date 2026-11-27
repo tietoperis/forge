@@ -1,6 +1,6 @@
 # K4: yhteenveto
 
-Generoitu 2026-11-19T14:20:05.432Z komennolla `node evals/k4/summarize.mjs`. Mittari: piilotetun sarjan läpäisyaste (`totals.passRate`).
+Generoitu 2026-11-27T14:00:56.450Z komennolla `node evals/k4/summarize.mjs`. Mittari: piilotetun sarjan läpäisyaste (`totals.passRate`).
 
 ## Haaroittain ja speksikohtaisesti
 
@@ -13,8 +13,8 @@ Generoitu 2026-11-19T14:20:05.432Z komennolla `node evals/k4/summarize.mjs`. Mit
 | library-api | B | 3 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | – |
 | library-api | C | 3 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | 0 / 0 |
 | task-flow | A | 3 | 84.6 % | 79.5 %–84.6 % | 0 | 84.6 % | 79.5 %–84.6 % | – |
-| task-flow | B | 0 | – | – | 0 | – | – | – |
-| task-flow | C | 1 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | 0 / 0 |
+| task-flow | B | 1 | 100.0 % | 100.0 %–100.0 % | 0 | 100.0 % | 100.0 %–100.0 % | – |
+| task-flow | C | 3 | 100.0 % | 92.3 %–100.0 % | 0 | 100.0 % | 92.3 %–100.0 % | 0 / 0 |
 
 ## Erot
 
@@ -28,6 +28,6 @@ Ero on tulos vain, jos se on suurempi kuin kummankin haaran oma vaihteluväli (C
 | library-api | B vs. A | +3.2 pp | 3.2 pp | ei |
 | library-api | C vs. B | +0.0 pp | 0.0 pp | ei |
 | library-api | C vs. A | +3.2 pp | 3.2 pp | ei |
-| task-flow | B vs. A | – | – | ei dataa |
-| task-flow | C vs. B | – | – | ei dataa |
-| task-flow | C vs. A | +15.4 pp | 5.1 pp | kyllä |
+| task-flow | B vs. A | +15.4 pp | 5.1 pp | kyllä |
+| task-flow | C vs. B | +0.0 pp | 7.7 pp | ei |
+| task-flow | C vs. A | +15.4 pp | 7.7 pp | kyllä |

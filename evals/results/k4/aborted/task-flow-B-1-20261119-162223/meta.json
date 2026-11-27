@@ -1,0 +1,48 @@
+{
+  "branch": "B",
+  "spec": "task-flow",
+  "rep": 1,
+  "outcome": "paused_limit",
+  "scored": false,
+  "startedAt": "2026-11-19T14:11:27Z",
+  "finishedAt": "2026-11-19T14:20:28Z",
+  "durationS": "541",
+  "forge": {
+    "commit": "de4274f57fc0737707ee18bd5513dd7b48a3aca0",
+    "dirty": false
+  },
+  "claudeCode": "2.1.311 (Claude Code)",
+  "paths": {
+    "work": "/Users/einoperamaa/forge-runs/k4/task-flow/B-1/work",
+    "log": "/Users/einoperamaa/forge-runs/k4/task-flow/B-1/log"
+  },
+  "input": {
+    "/Users/einoperamaa/projects/forge/evals/results/k4/task-flow/C-1/spec.md": "9f387a402cb3905455b6223e8d3bf5c32f4871690dc3067af60f79970c42d7bd",
+    "/Users/einoperamaa/projects/forge/evals/specs/task-flow/interface.md": "03b94b92c7c769ce43999eba92b37905c79023165e8fffba0317c9ebcacbb47a"
+  },
+  "forgeVersion": null,
+  "promptVersions": null,
+  "flags": null,
+  "modelArg": "opus",
+  "models": [
+    "claude-opus-5-5"
+  ],
+  "turns": [
+    {
+      "turn": 1,
+      "numTurns": 36,
+      "isError": true,
+      "subtype": "success",
+      "outputTokens": 58925,
+      "costUsdEquivalent": 2.2268054
+    }
+  ],
+  "continuedWithNoAnswer": false,
+  "usage": {
+    "outputTokens": 58925
+  },
+  "cSpec": {
+    "from": "C-1",
+    "sha256": "9f387a402cb3905455b6223e8d3bf5c32f4871690dc3067af60f79970c42d7bd"
+  }
+}

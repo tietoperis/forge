@@ -1,0 +1,152 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-21",
+      "REQ-6"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "high",
+    "description": "The createdAt sort can put tasks in the wrong order. REQ-21 says: create A, then B, then PATCH A, and sort=createdAt must list B before A. Over a fast local connection A and B are often created in the same millisecond, so their created_at values are equal. The planned tie-break is `updated_at DESC`, and A has the newer updatedAt after its PATCH, so A comes first and the acceptance check fails. The plan only guarantees strictly increasing timestamps for PATCH (+1 ms). plan.md defines nowIso() as plain `new Date().toISOString()`, while the structure section calls it 'monotonic', so the two sections disagree.",
+    "suggestion": "Make dates.nowIso() strictly increasing for the whole process: keep the last value issued and return max(Date.now(), last + 1) as ISO. Use it for every create and PATCH, with createdAt === updatedAt at creation. This makes createdAt unique within a run and makes the PATCH bump redundant. Add a unit test that creates two tasks back to back, PATCHes the first, and checks that sort=createdAt still lists the second first.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-4",
+      "REQ-27",
+      "REQ-34"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "Deep links can load a blank page. The SPA fallback serves index.html at /projects/1 and /tasks/5. If index.html loads its assets with relative URLs (`styles.css`, `js/main.js`), the browser requests /projects/js/main.js. That path has a file extension, so the plan's 'missing asset with extension → 404' rule applies and the UI never starts. The plan also never names the entry module, but T-3's acceptance refers to '/js/app.js (or the entry module)'.",
+    "suggestion": "Name the entry module explicitly, for example public/js/main.js. Require root-absolute URLs in index.html (`/styles.css`, `/js/main.js`) or a `<base href=\"/\">`. Extend T-3's unit test to fetch /tasks/5, parse the script and stylesheet URLs from the HTML, resolve them against /tasks/5, and check that each returns 200 with the right content type.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-24",
+      "REQ-1"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "Shutdown can hang. The SIGTERM handler calls server.close(), which waits for open keep-alive connections. Requests from fetch in the test process can keep the server alive, so the restart-persistence acceptance tests may hang or time out while waiting for exit.",
+    "suggestion": "In the SIGTERM/SIGINT handler, call server.closeAllConnections() after server.close(), close the database, then call process.exit(0). Do the same in createApp().close() for the in-process unit tests.",
+    "criticId": "F-3"
+  },
+  {
+    "id": "F-4",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-22",
+      "REQ-31"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "The Tasks view sort select has a 'Last updated' option. REQ-22 returns 400 for any sort value other than createdAt, dueDate or priority. If the implementer sends sort=updatedAt for that option, the list errors. The plan only says 'the UI sends no empty params anyway'.",
+    "suggestion": "State in the T-3 goal that 'Last updated' (the default) leaves out the sort parameter entirely, and that empty filter values are never sent.",
+    "criticId": "F-4"
+  },
+  {
+    "id": "F-5",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-26",
+      "REQ-23",
+      "REQ-19"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "Every test database gets seeded. Each fresh temp DB is seeded on first open, so unit tests always run against seed rows. REQ-23's empty-database case and the 'exactly' checks in REQ-19 (search=REPORT returns exactly two) then rely on scoping or deltas. A seed title containing a common test word would break naive assertions.",
+    "suggestion": "Add a `seed` option to createApp/openDatabase, defaulting to true, and have unit tests pass false, except for the seeding tests. Alternatively, require every unit assertion to be scoped by the projectId of a project the test created. Keep seed titles free of words like 'report'.",
+    "criticId": "F-5"
+  },
+  {
+    "id": "F-6",
+    "status": "fixed",
+    "requirementIds": [],
+    "mechanism": "test_claim",
+    "source": "implementer",
+    "severity": "high",
+    "taskId": "T-2",
+    "description": "implementer claims acceptance tests are wrong: test_req_5_error_conventions fails at api.test.js:69 with a TypeError from `assert.match(r.ct, ...)`. `isJson(p)` is called with `p = await mkProject()`, but `mkProject` returns `r.json` (the project object), which has no `ct` property. The failure is in the test helper use, not in the server. The assertions that run before line 69 (malformed JSON → 4",
+    "suggestion": "Test Author should remove or fix the `isJson(p)` call on line 69, for example by checking the content type through a raw `app.post` response instead.",
+    "resolution": "test-author: test_fixed: isJson was given the parsed project (no ct). The test now creates the project via app.post, asserts 201, and calls isJson on the raw response; REQ-5 requires JSON content type on that response."
+  },
+  {
+    "id": "F-7",
+    "status": "fixed",
+    "requirementIds": [],
+    "mechanism": "test_claim",
+    "source": "implementer",
+    "severity": "high",
+    "taskId": "T-4",
+    "description": "implementer claims acceptance tests are wrong: test_req_5_error_conventions fails at test/acceptance/api.test.js:69. `isJson(p)` is called with the parsed project object returned by `mkProject`, which has no `ct` property, so `assert.match` throws a TypeError. The failure is in the test; the server's JSON responses are correct.",
+    "suggestion": "Test Author should drop the `isJson(p)` call or check the content type on a raw response instead. `npm test` cannot exit 0 until then.",
+    "resolution": "test-author: test_fixed: Same defect as D-1: isJson received the parsed body. Fixed by checking the raw POST /api/projects response; the content-type expectation (application/json) comes from REQ-5."
+  },
+  {
+    "id": "F-8",
+    "status": "fixed",
+    "requirementIds": [],
+    "mechanism": "gate.acceptance",
+    "source": "gate",
+    "severity": "high",
+    "phase": "VERIFY",
+    "description": "acceptance failed in VERIFY round 0:     operator: 'match', |     diff: 'simple' |   }"
+  },
+  {
+    "id": "F-9",
+    "status": "open",
+    "requirementIds": [
+      "REQ-25",
+      "REQ-19"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "src/seed.js:2,17",
+    "description": "The comment and plan.md say seed titles avoid the letter \"x\" so that black-box searches on a seeded database don't get accidental matches. But the seed task 'Fix broken footer links' contains an x. `curl '/api/tasks?search=x'` on a fresh seeded database returned that task. The current acceptance tests limit search=x to their own project, so nothing fails today.",
+    "suggestion": "Rename the task (for example 'Repair broken footer links') or correct the comment and plan.",
+    "target": "code"
+  },
+  {
+    "id": "F-10",
+    "status": "open",
+    "requirementIds": [
+      "REQ-14",
+      "REQ-35"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "public/js/rules.js:58-61",
+    "description": "When projectId has the wrong type, the error message is still 'Project is required'. For example, PATCH /api/tasks/1 {\"projectId\":\"1\"} returns 400 {\"error\":\"Project is required\"}, and {\"projectId\":1.5} does the same. The message is misleading because a value was sent.",
+    "suggestion": "Say 'Project is required' only when the key is missing or null, and 'Project id must be an integer' otherwise.",
+    "target": "code"
+  },
+  {
+    "id": "F-11",
+    "status": "open",
+    "requirementIds": [
+      "REQ-22"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "src/routes/tasks.js:2",
+    "description": "The conventions say shared validation lives only in public/js/rules.js. tasks.js instead imports a second `isValidDate` from src/dates.js to check dueFrom and dueTo, so the same rule is implemented twice and the two copies could drift apart.",
+    "suggestion": "Import isValidDate from public/js/rules.js and remove the copy in dates.js.",
+    "target": "code"
+  }
+]
