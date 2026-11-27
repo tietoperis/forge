@@ -173,6 +173,9 @@ Kaikki pysyvä tieto on tiedostoissa projektin `.forge/`-hakemistossa. Tila vers
 
 - Vain Engine kirjoittaa `.forge/`-tiedostoihin. Agentit palauttavat skeeman mukaisen tuloksen, ja Engine tallentaa sen.
 - Kirjoitukset ovat atomisia: kirjoitus väliaikaistiedostoon ja `rename`.
+- `.forge/.gitignore` sisältää rivin `log/`, joten Forge ei muokkaa projektin omaa `.gitignore`-tiedostoa.
+- Jos kaatuminen katkaisee lisäyksen, `events.jsonl`:n viimeiseltä riviltä puuttuu rivinvaihto. Seuraava avaus katkaisee osittaisen rivin ja kirjaa `log.recovered`-tapahtuman, jossa ovat pudotettujen tavujen määrä ja niiden ensimmäinen kilotavu. Rikkinäinen rivi lokin keskellä on virhe, ei katkennut lisäys.
+- `questions.json`- ja `criteria.yaml`-tiedostojen skeemat määritellään v0.1:n M6:ssa.
 - Jokainen tilamuutos on ensin tapahtuma `events.jsonl`:ssä, sitten muutos tilatiedostoon. Tilan rakentaminen uudelleen lokista toteutetaan v0.4:ssa; sitä ennen luotetaan atomisiin kirjoituksiin.
 - Kaikki skeemat määritellään Zodilla `packages/shared/schemas`-paketissa.
 
@@ -1097,6 +1100,10 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Tietomallit (luvut 4 ja 9):** `RoleId`, `ArtifactRef`, `FailureKind` ja `TaskGraphFile` määritelty; `sharedPaths` tallennetaan `tasks.json`:iin; `Task` saa kentän `acceptance`; `WorkItem.status` saa tilan `needs_update`, jota luku 9 jo käytti.
 - **Oletusarvot (luvut 3 ja 9):** `build.agentRuns` 20/3/60; `orchestration.maxConcurrency` on valinnainen, ja v0.1 rajaa katon arvoon 1; `orchestration.baseline` -avaimet määritellään M4:ssä.
 - **v0.1:n virstanpylväät (luku 18):** Gate Runner siirtyy M4:stä M7:ään, ja polkurajat, hookit ja diff-tarkistus siirtyvät M5:een tiedosto-oikeuksien kanssa. Ensimmäinen CLI-savuspeksi siirtyy M8:sta M6:een, jotta M6:n ja M7:n oikeat ajot käyttävät sitä. cli-bank-ajo siirtyy M8:aan, ja "menee läpi" tarkoittaa DONE-tilaa Forgen omilla porteilla ilman piilotettua testisarjaa. M3:n DoD:hen lisätään rajaviestien luokitus.
+
+### Tarkennukset v0.1:n M2:n alussa (2026-11-27)
+
+- **Tila (luku 4):** ohitussääntö on `.forge/.gitignore`-tiedostossa; katkennut lokirivi katkaistaan avattaessa ja kirjataan `log.recovered`-tapahtumana; `questions.json`- ja `criteria.yaml`-skeemat tulevat M6:ssa.
 
 ### Tarkennukset K4:n osan 1 jälkeen (2026-11-18)
 
