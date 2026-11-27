@@ -178,6 +178,7 @@ Kaikki pysyvä tieto on tiedostoissa projektin `.forge/`-hakemistossa. Tila vers
   findings.json         # review- ja testilöydökset
   deviations.json       # toteutuksen poikkeamat suunnitelmasta
   handoffs/<n>.md       # Implementerin siirtomuistiot session vaihtuessa (luku 9)
+  sessions.json         # tehtäväryhmien Implementer-sessiot (ryhmä → session ID), jotta jatkaminen onnistuu uudelleenkäynnistyksen jälkeen
   log/                  # ei gitissä (.gitignore), säilyy rollbackissa
     events.jsonl        # append-only tapahtumaloki
     runs/<runId>.jsonl  # agenttiajojen transkriptit (vain lokiksi)
@@ -485,7 +486,7 @@ type WorkItem = {
   id: string;
   kind: "plan" | "critique" | "conventions" | "skeleton" | "tests" | "implement"
       | "review" | "ui_review" | "spike" | "final_verify";
-  role: RoleId;                    // vain roolikatalogista (luku 6), uusia rooleja ei luoda ajon aikana
+  role?: RoleId;                   // vain roolikatalogista (luku 6); puuttuu vain final_verify-yksiköltä
   dependsOn: string[];             // työyksiköt, joiden tuloksia tämä tarvitsee
   taskIds: string[];               // implement-, tests- ja review-yksiköille
   inputs: ArtifactRef[];
@@ -502,7 +503,7 @@ type WorkItem = {
 
 **Työsuunnitelman laatiminen**
 
-1. INTAKEn jälkeen Engine laskee perustason (ks. alla) ja muodostaa siitä perustason työsuunnitelman `baselinePlan(profile, tasks)`.
+1. SPEC-vaiheen jälkeen Engine laskee perustason (ks. alla) vaatimuksista ja Spec Analystin laajuustiedoista, koska profiili ratkaisee suunnittelun tason ja SKELETON-vaiheen. Suunnitelman jälkeen Engine laskee perustason uudelleen Architectin rajapintasopimuksesta ja kirjaa muutoksen tapahtumaksi. Kun tehtävät ovat olemassa, Engine muodostaa perustason työsuunnitelman `baselinePlan(profile, tasks)`.
 2. PM saa `spec.md`:n, vaatimukset, perustason ja suunnitelman tehtävät. Se palauttaa `WorkPlan`-ehdotuksen: mitkä valinnaiset työyksiköt ajetaan (esimerkiksi ylimääräinen Critic-kierros, spike riskialttiille päätökselle, UI-review), miten tehtävät jaetaan rinnakkaisille Implementereille ja kuinka monta työyksikköä saa olla käynnissä yhtä aikaa.
 3. Engine validoi ehdotuksen deterministisesti: roolit ovat katalogista, perustason pakolliset työyksiköt ovat mukana, katot eivät ylity, graafi on syklitön ja samanaikaisten työyksiköiden kirjoitusalueet eivät mene päällekkäin. Hylätty ehdotus palautetaan PM:lle kerran validointivirheen kanssa; toinen hylkäys tarkoittaa perustason suunnitelmaa ja tapahtumaa lokiin.
 4. APPROVE-yhteenveto näyttää valitun profiilin ja sen eron perustasoon perusteluineen, samanaikaisuuden ja arvion agenttiajoista. Käyttäjä hyväksyy työsuunnitelman samalla kuin suunnitelman.
@@ -522,7 +523,19 @@ Perustaso estää PM:ää yli- tai aliarvioimasta projektia täysin. Engine lask
 - PM saa valita profiilin enintään yhden askeleen päästä perustasosta. Suurempi poikkeama vaatii käyttäjän hyväksynnän APPROVEssa.
 - Agenttiajojen ja tokenien katot (luku 3) koskevat koko työgraafia. Samanaikaisuus ei kasvata budjettia vaan kuluttaa sitä nopeammin.
 - Käyttäjä voi laskea samanaikaisuuden kattoa (`orchestration.maxConcurrency`), jotta käyttörajat eivät täyty liian nopeasti. Asetus on valinnainen; jos sitä ei ole, katto on profiilin katto. v0.1 rajaa katon arvoon 1.
-- Pisteytyksen kynnysarvojen avaimet (`orchestration.baseline`) määritellään v0.1:n M4:ssä yhdessä pisteytysalgoritmin kanssa.
+- Samanaikaisuuden katto on pienin seuraavista: työsuunnitelman `maxConcurrency`, profiilin katto, `orchestration.maxConcurrency` ja version katto (v0.1:ssä 1).
+
+Perustason säännöt (kynnysarvot `orchestration.baseline`):
+
+| Profiili | Ehto |
+| --- | --- |
+| L | Käyttöliittymä, verkkorajapinta ja pysyvä tila yhdessä, tai must-vaatimuksia vähintään `mustRequirements.L` (oletus 40), tai komponentteja vähintään `components.L` (oletus 6) |
+| M | Mikä tahansa seuraavista: verkkorajapinta, käyttöliittymä, pysyvä tila, ulkoinen integraatio, komponentteja vähintään `components.M` (oletus 2), must-vaatimuksia vähintään `mustRequirements.M` (oletus 25) |
+| S | Muuten |
+
+Pysyvä tila tarkoittaa, että sovellus tallentaa tietoa ajojen välillä; syötetiedostojen lukeminen ei ole pysyvää tilaa. Oletuksilla cli-bank on S, library-api M ja task-flow L.
+
+Perustason työsuunnitelma kattaa APPROVEn jälkeisen työn. Suunnitteluvaiheen työyksiköt (`plan`, `critique`) ajetaan PLAN-vaiheessa ennen kuin tehtäviä on, joten ne täyttävät lattian jo ennen `baselinePlan`-kutsua. `final_verify`-työyksiköllä ei ole roolia, koska Engine ajaa sen porttien kautta eikä agenttina.
 
 **SKELETON-vaihe**
 
@@ -1005,7 +1018,7 @@ Jokainen versio on 4–8 virstanpylvästä, ja jokainen virstanpylväs on yksi C
    - Päätös: jos ohut versio ei voita haaraa B piilotetulla testisarjalla yhdelläkään speksillä, Engineä ei rakenneta ennen kuin prosessi on korjattu. Jos se voittaa, v0.1–v0.2 toteuttavat ne mekanismit, joiden hyöty näkyi.
    - Toteutunut päätös (2026-11-27): ohut versio ei voittanut haaraa B millään speksillä (25/27 ajoa; task-flow B-2 ja B-3 jäivät ajamatta käyttörajan takia). Haarat B ja C olivat lähellä 100 %:a kaikilla speksillä, joten speksit eivät erotelleet niitä. Käyttäjä päätti jatkaa Enginen rakentamista: cli-bankin prosessivirheet korjattiin jo versiossa 0.0.1-thin, ja Enginen arvoa mitataan tarkistuspisteessä 1 vaikeammilla speksillä sekä ajan ja käytön osalta.
 2. **v0.1 — Ydin**
-   - Sisältö: `shared`, `state` (atomiset kirjoitukset ja append-only loki), `runtime` (molemmat toteutukset, session jatkaminen), tilakone kokoprofiileineen, työgraafi ja ajoittaja (samanaikaisuuskatto 1), deterministinen perustaso ja perustason työsuunnitelma (luku 9), rivipohjainen CLI (`/intake`, `/plan`, `/approve`, `/build`, `/status`, `/budget`, `/resume`, `/stop`), INTAKE → SPEC → kevyt suunnitelma → APPROVE → build jatkuvalla Implementer-sessiolla → deterministiset portit → DONE, polkurajat ja diff-tarkistus, mekanismiliput, agenttiajojen enimmäismäärät, loppuraportti Mikä löysi minkä -taulukolla, peruskontti ja `forge`-käynnistyskomento (kansioeristys, ei vielä verkkorajausta), savuajojen ajoskripti ja ensimmäinen savuspeksi.
+   - Sisältö: `shared`, `state` (atomiset kirjoitukset ja append-only loki), `runtime` (molemmat toteutukset, session jatkaminen), tilakone kokoprofiileineen, työgraafi ja ajoittaja (samanaikaisuuskatto 1), deterministinen perustaso ja perustason työsuunnitelma (luku 9), rivipohjainen CLI (`/intake`, `/plan`, `/approve`, `/build`, `/status`, `/budget`, `/resume`, `/stop`), INTAKE → SPEC → kevyt suunnitelma → APPROVE → build jatkuvalla Implementer-sessiolla → deterministiset portit → DONE, hyväksymistestit (Test Author) APPROVEn jälkeen ja yksi loppureview (Reviewer) peräkkäin ilman IMPROVE-silmukkaa, polkurajat ja diff-tarkistus, mekanismiliput, agenttiajojen enimmäismäärät, loppuraportti Mikä löysi minkä -taulukolla, peruskontti ja `forge`-käynnistyskomento (kansioeristys, ei vielä verkkorajausta), savuajojen ajoskripti ja ensimmäinen savuspeksi.
    - Rajaukset: rajavirhe ja loppuneet yritykset pysäyttävät ajon ja odottavat käyttäjää. Sessio vaihtuu vain tehtäväryhmän vaihtuessa, ilman siirtomuistiota.
    - DoD: CLI-savuspeksi ja cli-bank-vertailuspeksi menevät läpi alusta loppuun S-profiililla; tilasiirtymien, ajoittajan, perustason, porttien ja diff-tarkistuksen yksikkötestit vihreänä; komponenttisavut jokaiselle v0.1:n roolille vihreänä; loppuraportista näkee ilman lokeja, mikä mekanismi löysi kunkin ongelman.
 3. **v0.2 — Laatu ja samanaikaisuus**
@@ -1062,7 +1075,7 @@ Forgea ei rakenneta yhdellä promptilla. Jokainen versio jaetaan virstanpylväis
 | M4 | `engine`-ydin: tilasiirtymät profiileineen, työgraafi ja ajoittaja (katto 1), deterministinen perustaso ja perustason työsuunnitelma | Skenaariotestit `ScriptedRuntime`-vastauksilla; ajoittaja noudattaa riippuvuuksia ja kirjoitusalueita; perustaso ja perustason suunnitelma testattu |
 | M5 | Eristys ja polkurajat: peruskontti ja `bin/forge` (kuva, kansion liitos, erillinen agenttikäyttäjä, tokenin välitys), tiedosto-oikeudet, `canUseTool`-polkurajat, hookit ja ajon jälkeinen diff-tarkistus | `forge` käynnistyy tyhjässä kansiossa; kansioeristys ja tiedosto-oikeudet todennettu; kielletty kirjoitus estyy kaikilla kolmella kerroksella, myös shell-komennolla tehtynä |
 | M6 | Rivipohjainen CLI, INTAKE kokoprofiilin ehdotuksineen ja SPEC (Prompt Reader, Spec Analyst), ensimmäinen CLI-savuspeksi näkyvine tarkistuksineen | Oikea ajo savuspeksillä tuottaa `questions.json`-, `spec.md`- ja `requirements.yaml`-tiedostot |
-| M7 | Kevyt suunnitelma, APPROVE-yhteenveto, peräkkäinen build jatkuvalla Implementer-sessiolla, Gate Runner ja portit, loppuraportti | CLI-savuspeksi menee läpi alusta loppuun |
+| M7 | Kevyt suunnitelma, APPROVE-yhteenveto, hyväksymistestit (Test Author), peräkkäinen build jatkuvalla Implementer-sessiolla, Gate Runner ja portit, loppureview (Reviewer, löydökset loppuraporttiin), loppuraportti | CLI-savuspeksi menee läpi alusta loppuun |
 | M8 | Savuajot: `evals/smoke/run.sh`, komponenttisavut v0.1:n rooleille, cli-bank alusta loppuun | Päästä päähän -savu ja komponenttisavut vihreänä; tulokset `evals/smoke/results/`-hakemistossa; cli-bank päätyy DONE-tilaan Forgen omilla porteilla vihreänä ja loppuraportti syntyy (piilotettua testisarjaa ei ajeta, koska se olisi versioiden välinen vertailu, luku 14) |
 
 ## 19. Projektitilat, rajaukset ja myöhemmät laajennukset
@@ -1115,6 +1128,12 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Tietomallit (luvut 4 ja 9):** `RoleId`, `ArtifactRef`, `FailureKind` ja `TaskGraphFile` määritelty; `sharedPaths` tallennetaan `tasks.json`:iin; `Task` saa kentän `acceptance`; `WorkItem.status` saa tilan `needs_update`, jota luku 9 jo käytti.
 - **Oletusarvot (luvut 3 ja 9):** `build.agentRuns` 20/3/60; `orchestration.maxConcurrency` on valinnainen, ja v0.1 rajaa katon arvoon 1; `orchestration.baseline` -avaimet määritellään M4:ssä.
 - **v0.1:n virstanpylväät (luku 18):** Gate Runner siirtyy M4:stä M7:ään, ja polkurajat, hookit ja diff-tarkistus siirtyvät M5:een tiedosto-oikeuksien kanssa. Ensimmäinen CLI-savuspeksi siirtyy M8:sta M6:een, jotta M6:n ja M7:n oikeat ajot käyttävät sitä. cli-bank-ajo siirtyy M8:aan, ja "menee läpi" tarkoittaa DONE-tilaa Forgen omilla porteilla ilman piilotettua testisarjaa. M3:n DoD:hen lisätään rajaviestien luokitus.
+
+### Tarkennukset v0.1:n M4:n alussa (2026-11-27)
+
+- **Perustaso (luku 9):** lasketaan SPEC-vaiheen jälkeen vaatimuksista ja laajuustiedoista ja uudelleen suunnitelman jälkeen; `baselinePlan` muodostetaan, kun tehtävät ovat olemassa. Säännöt ja kynnysarvot (`orchestration.baseline`) on määritelty. Samanaikaisuuden katto on pienin työsuunnitelman, profiilin, konfiguraation ja version katoista. Perustason työsuunnitelma kattaa APPROVEn jälkeisen työn, ja `final_verify`-yksiköllä ei ole roolia.
+- **Tila (luku 4):** `sessions.json` tallentaa tehtäväryhmien Implementer-sessiot.
+- **v0.1 (luku 18):** S-profiilin lattia sisältää hyväksymistestit ja reviewn, joten v0.1 ajaa Test Authorin ja yhden loppureview'n peräkkäin (M7). v0.2 lisää niiden samanaikaisuuden, testin epäonnistumisen tarkistuksen perustaa vasten, tehtäväkohtaisen review'n ja IMPROVE-silmukan.
 
 ### Tarkennukset v0.1:n M3:n alussa (2026-11-27)
 
