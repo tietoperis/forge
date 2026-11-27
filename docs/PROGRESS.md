@@ -2,10 +2,58 @@
 
 ## Tila
 
-- **Versio:** v0.0 (havainnot ja ohut versio, ei Engineä)
-- **Valmiit virstanpylväät:** K1, K2, K3, K4 (päätetty 2026-11-27, 25/27 ajoa). v0.0 on valmis.
-- **Seuraavaksi:** v0.1 M1. Ensimmäinen v0.1-sessio tarkistaa M1–M8-jaon SPEC v1.2:ta vasten (työgraafi M4:ssä, savuajot M8:ssa).
-- **Suunnitelma:** SPEC v1.2 (2026-11-27). Dynaaminen orkestrointi ja samanaikaiset agentit (v0.2–v0.3), täysi eval vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, savuajot versioiden välillä.
+- **Versio:** v0.1 (ydin)
+- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1 (2026-11-27).
+- **Seuraavaksi:** v0.1 M2, eli `state`-paketti (SPEC luku 18).
+- **Suunnitelma:** SPEC v1.2 (2026-11-27) ja M1:n alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+
+## v0.1 M1: monorepo ja `shared`-paketti (valmis 2026-11-27)
+
+| DoD | Tila | Näyttö |
+| --- | --- | --- |
+| Skeemojen yksikkötestit vihreänä | täyttyi | `packages/shared/test/schemas.test.ts`: jokaiselle luvun 4 ja 9 skeemalle kelvollinen esimerkki ja keskeiset hylkäykset sekä tyyppitestit (`expectTypeOf`), jotka osoittavat, että tyypit johdetaan skeemoista |
+| Konfiguraation yksikkötestit vihreänä | täyttyi | `config.test.ts`: oletukset, kerrokset (oletukset ← globaali ← projekti), tiedoston ja avaimen nimeävät virheet, rikkinäinen YAML, repon `forge.config.yaml` on sama kuin oletukset |
+| Mekanismiliput ja kokoprofiilit | täyttyi | `mechanisms.test.ts` (täsmälleen luvun 14 kahdeksan lippua, oletuksena päällä, turvarajat eivät ole lippuja), `profiles.test.ts` (lattiat kasautuvat, katot 2/3/4), `roles.test.ts` |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` | läpi | `pnpm test`: 5 testitiedostoa, 131 testiä, tyyppivirheitä 0; `pnpm typecheck` ja `pnpm lint` päättyvät koodiin 0. Tyyppitestin rikottu versio kaatui typecheckiin (tarkistettu käsin) |
+| Ohuen version testit eivät rikkoutuneet | läpi | `node --test thin/test/*.test.mjs`: 21/21; `node thin/lint.mjs`: lint ok |
+
+Savuajoja ja mallikutsuja ei tehty, eikä niitä tarvittu.
+
+**Tiedostot**
+
+- Juuri: `package.json` (pnpm 12.23.0, Node ≥ 24), `pnpm-workspace.yaml`, `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, `erasableSyntaxOnly`, noEmit), `vitest.config.ts`, `eslint.config.js` ja `forge.config.yaml`.
+- `packages/shared/src/`:
+  - `schemas/` (common, requirement, task, finding, deviation, event, workplan)
+  - `roles.ts` (roolikatalogi, `MODEL_IDS`)
+  - `profiles.ts` (`PROFILES`, `profileSteps`)
+  - `config/` (`ForgeConfigSchema`, `loadConfig`, `parseConfig`, `mergeConfig`, `ConfigError`, mekanismiliput)
+
+**Päätökset (käyttäjä hyväksyi 2026-11-27)**
+
+- **M1–M8-jakoa säädettiin** (SPEC luvut 18 ja 20):
+  - Gate Runner siirtyy M7:ään.
+  - Polkurajat, hookit ja diff-tarkistus siirtyvät M5:een tiedosto-oikeuksien kanssa.
+  - Ensimmäinen CLI-savuspeksi tehdään M6:ssa.
+  - cli-bank ajetaan M8:ssa, ja "menee läpi" tarkoittaa DONE-tilaa Forgen omilla porteilla ilman piilotettua testisarjaa.
+  - M3:n DoD:hen lisättiin rajaviestien luokitus.
+- **SPEC-tarkennukset:**
+  - `RoleId`, `ArtifactRef`, `FailureKind` ja `TaskGraphFile` (`sharedPaths` tallennetaan `tasks.json`:iin) määriteltiin.
+  - `Task.acceptance` ja `WorkItem.status: needs_update` lisättiin.
+  - `build.agentRuns` on oletuksena 20/3/60.
+  - `orchestration.maxConcurrency` on valinnainen, ja `orchestration.baseline` määritellään M4:ssä.
+- **Riippuvuudet:** `zod` 4.6.7 ja `yaml` 2.9.1; kehityksessä `typescript` 6.0.3, `vitest` 5.1.2, `@types/node`, `eslint` 10, `@eslint/js` ja `typescript-eslint` 8.74. TypeScript on kiinnitetty 6.0:aan, koska typescript-eslint 8 tukee vain versioita `<6.1`. pnpm asennettiin globaalisti nvm:n Node 26:een (`npm install -g pnpm@12.23.0`), koska Node 26:ssa ei ole corepackia.
+- **Ei build-vaihetta:** pakettien `exports` osoittaa `src/*.ts`-tiedostoihin, ja tuonnit käyttävät `.ts`-päätteitä (`erasableSyntaxOnly`), jotta Node 26 voi ajaa ne suoraan tyyppien poistolla. Build-tarve arvioidaan uudelleen, kun CLI:tä ajetaan (M6).
+- **Konfiguraatio on tiukka:** tuntematon avain on virhe, jotta väärin kirjoitettu mekanismilippu ei hiljaa mitätöi ablaatiota. Jokainen kerros validoidaan erikseen, jotta virhe nimeää oikean tiedoston.
+- **Skeemoissa tarkistetaan vain yhden olion invariantit, jotka SPEC nimeää:**
+  - Tarkistavilla rooleilla (`reviewer`, `test-author`, `critic`, `judge`, `ui-reviewer`) on aina `session: "new"`.
+  - `test`-poikkeama nimeää testit.
+  - Graafin validointi (syklit, lattiat, katot, profiilin etäisyys) on Enginen tehtävä (M4 ja v0.3).
+- **`requirementIds` käyttää `REQ-<n>`-muotoa** myös `Task`- ja `Finding`-olioissa. SPECin `string[]` on tulkittu vaatimustunnisteiksi.
+
+**Avoimet asiat M1:n jälkeen**
+
+- `proposer-unconventional`:n oletusmalliksi valittiin Opus. SPEC luku 6 sanoo "Opus / Sonnet", ja tarkka valinta tehdään Arenassa (v0.7).
+- `maxTurns` roolikohtaisesti (ohuessa versiossa `thin/flags.json`) ei ole vielä konfiguraatiossa. Se lisätään M3:ssa `AgentRequest.limits`-rajapinnan kanssa.
 
 ## K4: kolmen haaran vertailu (päätetty 2026-11-27)
 

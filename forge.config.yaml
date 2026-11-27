@@ -1,0 +1,53 @@
+# Forge global default configuration (SPEC ch. 3, 6, 9 and 14).
+# A project's .forge/config.yaml overrides these values key by key.
+# These values equal the built-in defaults; a test keeps them in sync.
+
+auth:
+  mode: subscription # subscription | api_key
+
+models: # opus | sonnet | haiku; exact model ids are in packages/shared/src/roles.ts
+  pm: opus
+  prompt-reader: opus
+  spec-analyst: opus
+  architect: opus
+  proposer-conventional: opus
+  proposer-unconventional: opus
+  critic: opus
+  judge: opus
+  spike-runner: sonnet
+  test-author: sonnet
+  implementer: sonnet
+  reviewer: opus
+  ui-reviewer: opus
+  explorer: haiku
+
+mechanisms: # every mechanism can be switched off for ablation (SPEC ch. 14)
+  critic: true # critique of the light plan
+  testFirst: true # acceptance tests before implementation
+  reviewer: true
+  skeletonCheck: true # user stop after the skeleton
+  selfObservation: true # Implementer runs and observes the app itself
+  sessionContinuity: true # Implementer continues its session within a task group
+  uiReview: true
+  dynamicPlan: true # PM work plan; false = baseline plan (SPEC ch. 9)
+
+orchestration: {}
+  # maxConcurrency: 2 # lowers the profile's ceiling; unset = profile ceiling (v0.1 runs at 1)
+
+plan:
+  maxAgentRuns: 15
+
+plan_hard:
+  maxAgentRuns: 40
+
+build:
+  agentRuns: # cap = min(ceiling, base + perTask × tasks)
+    base: 20
+    perTask: 3
+    ceiling: 60
+  maxImproveRounds: 3
+  maxAttempts: 3
+  sessionRotateAt: 0.6 # share of the context window
+
+attention:
+  maxQuestionsPerStop: 7

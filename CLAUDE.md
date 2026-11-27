@@ -11,7 +11,7 @@ Forge on henkilökohtainen, autonominen ohjelmistokehityksen harness, joka raken
 ## Nykyinen virstanpylväs
 
 Versio: v0.1 (ydin)
-Virstanpylväs: M1 (ks. SPEC luku 18, taulukko "v0.1:n virstanpylväät"). v0.0 päätettiin 2026-11-27.
+Virstanpylväs: M2 (ks. SPEC luku 18, taulukko "v0.1:n virstanpylväät"). M1 valmistui 2026-11-27. v0.0 päätettiin 2026-11-27.
 
 Toteuta vain nykyinen virstanpylväs. Älä rakenna myöhempien virstanpylväiden ominaisuuksia "valmiiksi". Rajapinnat saavat kuitenkin varautua niihin siten kuin määrittely kuvaa.
 
