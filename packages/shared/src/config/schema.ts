@@ -45,6 +45,19 @@ export const ForgeConfigSchema = z.strictObject({
     .strictObject({
       /** Lowers the profile's concurrency ceiling; unset = the profile's ceiling. */
       maxConcurrency: positiveInt.optional(),
+      /** Thresholds of the deterministic baseline (SPEC ch. 9). */
+      baseline: z
+        .strictObject({
+          mustRequirements: z
+            .strictObject({ M: positiveInt.default(25), L: positiveInt.default(40) })
+            .prefault({})
+            .refine((t) => t.L > t.M, { message: "L must be greater than M", path: ["L"] }),
+          components: z
+            .strictObject({ M: positiveInt.default(2), L: positiveInt.default(6) })
+            .prefault({})
+            .refine((t) => t.L > t.M, { message: "L must be greater than M", path: ["L"] }),
+        })
+        .prefault({}),
     })
     .prefault({}),
   plan: z.strictObject({ maxAgentRuns: positiveInt.default(15) }).prefault({}),

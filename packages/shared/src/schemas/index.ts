@@ -6,3 +6,5 @@ export * from "./deviation.ts";
 export * from "./event.ts";
 export * from "./workplan.ts";
 export * from "./agent.ts";
+export * from "./baseline.ts";
+export * from "./sessions.ts";

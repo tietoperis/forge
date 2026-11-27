@@ -3,9 +3,54 @@
 ## Tila
 
 - **Versio:** v0.1 (ydin)
-- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1, M2 ja M3 (2026-11-27).
-- **Seuraavaksi:** v0.1 M4, eli `engine`-ydin: tilasiirtymät, työgraafi ja ajoittaja (katto 1) sekä perustaso ja perustason suunnitelma (SPEC luku 18).
+- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1–M4 (2026-11-27).
+- **Seuraavaksi:** v0.1 M5: eristys ja polkurajat. Siihen kuuluvat peruskontti, `bin/forge`, tiedosto-oikeudet, `canUseTool`-polkurajat, hookit ja ajon jälkeinen diff-tarkistus (SPEC luku 18).
 - **Suunnitelma:** SPEC v1.2 (2026-11-27) ja M1:n alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+
+## v0.1 M4: `engine`-ydin (valmis 2026-11-27)
+
+| DoD | Tila | Näyttö |
+| --- | --- | --- |
+| Skenaariotestit `ScriptedRuntime`-vastauksilla | täyttyi | `tests/scenarios/engine-run.test.ts` (oikea `StateStore`), skenaariot: (1) S-suunnitelma ajautuu loppuun, ja jokaisella tehtäväryhmällä on yksi Implementer-sessio; (2) epäonnistunut tarkistus yritetään uudelleen samassa sessiossa edellisen virheen kanssa; (3) loppuneet yritykset johtavat tilaan `awaiting_user`, ja riippuvat työyksiköt jäävät odottamaan; (4) rajavirhe johtaa tilaan `paused_limit`, ja uudelleenkäynnistyksen jälkeen ryhmän sessio jatkuu `sessions.json`-tiedostosta; (5) kaatumisessa kesken jäänyt työyksikkö ajetaan uudelleen; (6) agenttiajojen katto pysäyttää ajon, myös aiempien ajojen kanssa (laskettu tapahtumalokista); (7) `sessionContinuity: false` |
+| Ajoittaja noudattaa riippuvuuksia ja kirjoitusalueita | täyttyi | `packages/engine/test/schedule.test.ts`: valmiit riippuvuudet, samanaikaisuusraja, kirjoitusalueet käynnissä olevia ja jo valittuja vastaan, `sharedPaths` ja vain lukevat työyksiköt eivät estä, yhteinen rajapinta sarjoittaa. `graph.test.ts`: syklit, puuttuvat riippuvuudet, glob-päällekkäisyys, sarjoittavat riippuvuudet. Skenaariot "runs a task after the task it depends on even when it is listed first" ja "orders tasks with overlapping write areas". Mutaatiotarkistus käsin: kun riippuvuustarkistus poistettiin, 2 testiä kaatui; kun kirjoitusalueiden tarkistus poistettiin, 2 testiä kaatui |
+| Perustaso ja perustason suunnitelma testattu | täyttyi | `baseline.test.ts`: jokainen sääntö ja kynnysarvo, K4-speksien piirteet (cli-bank S, library-api M, task-flow L), selitykset, konfiguroidut kynnysarvot; jokaisen profiilin suunnitelma sisältää täsmälleen lattian APPROVEn jälkeiset työyksiköt, riippuvuusjärjestyksen, Implementerin polut ja ryhmäsessiot, tarkistavat roolit ilman kirjoitusoikeutta uudella sessiolla, eikä Implementer odota hyväksymistestejä |
+| Tilasiirtymät profiileineen | täyttyi | `transition.test.ts`: pääpolku (S ohittaa SKELETONin, M ja L pysähtyvät skeleton-tarkistukseen), `skeletonCheck`- ja `reviewer`-liput, IMPROVE palaa aina VERIFYyn, Reviewer ajetaan kierrosrajalla, mikään lippuyhdistelmä ei ohita APPROVEa, erikoistilat ja paluu, `phaseOf` |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` | läpi | `pnpm test`: 18 testitiedostoa, 448 testiä, tyyppivirheitä 0; typecheck ja lint päättyvät koodiin 0; `node --test thin/test/*.test.mjs` 21/21 |
+
+Savuajoja ja mallikutsuja ei tehty, eikä niitä tarvittu.
+
+**Tiedostot**
+
+- `packages/engine/src/`:
+  - `graph.ts`: `validateGraph`, `pathsOverlap`, `withSerializingDeps`
+  - `schedule.ts`: `schedule`, `effectiveConcurrency`, `graphStatus`
+  - `transition.ts`: `transition`, `phaseOf`
+  - `baseline.ts`: `computeBaseline`, `baselinePlan`
+  - `engine.ts`: `runPlan`, `agentRunCap`
+- `packages/shared`:
+  - uudet skeemat: `BaselineFeaturesSchema`, `SessionsFileSchema`
+  - `WorkItem.role` on valinnainen vain `final_verify`-työyksiköllä
+  - konfiguraatioon `orchestration.baseline`
+- `packages/state`: `sessions.json`-dokumentti.
+- `ScriptedRuntime` sai `knownSessions`-option uudelleenkäynnistysskenaarioita varten.
+
+**Päätökset (käyttäjä hyväksyi 2026-11-27, SPEC luvut 4, 9, 18 ja 20)**
+
+- **v0.1 ajaa Test Authorin ja yhden loppureview'n peräkkäin** (vaihtoehto A1). Peruste: S-profiilin lattiaan kuuluvat hyväksymistestit ja review, ja molempien roolien promptit ovat jo olemassa. Muutos kasvattaa M7:ää.
+- **Perustaso lasketaan SPEC-vaiheen jälkeen ja uudelleen suunnitelman jälkeen.** Säännöt ovat luvussa 9, ja kynnysarvot ovat konfiguraatiossa.
+- **`sessions.json` tallentaa ryhmien sessiot.**
+- **Samanaikaisuuden katto on pienin** työsuunnitelman, profiilin, konfiguraation ja version (1) katoista.
+- **Toteutuksessa löytyneet ja luvun 9 kirjattuun linjaan sopivat tarkennukset** (kirjattu SPECiin, ilmoitettu raportissa):
+  - Perustason työsuunnitelma kattaa APPROVEn jälkeisen työn, koska `plan` ja `critique` ajetaan PLAN-vaiheessa ennen tehtäviä.
+  - `final_verify`-työyksiköllä ei ole roolia.
+- **Glob-päällekkäisyys on konservatiivinen** (staattinen etuliite polkusegmenteittäin). Se sarjoittaa tarvittaessa liikaa mutta ei koskaan liian vähän. `sharedPaths` ei sarjoita, koska sen ristiriidat ratkaistaan yhdistämisessä (v0.2).
+- **Rajapintaristiriita koskee vain `implement`-työyksiköitä.** Muuten Test Author sarjoittuisi jokaisen toteutuksen kanssa, vaikka Implementer ei SPECin mukaan odota hyväksymistestejä.
+- **`mechanisms.critic` ja lattia:** `critique` ajetaan PLAN-vaiheessa, joten lippu ja M/L-lattia ratkaistaan M7:ssä. Lippu voittaa, koska sen tarkoitus on ablaatio.
+
+**Avoimet asiat M4:n jälkeen**
+
+- **Projektin vaihetta ei vielä tallenneta tiedostoon.** `runPlan` palauttaa lopputuloksen (`done`, `paused_limit`, `awaiting_user` tai `budget_exceeded`), ja kutsuja siirtää tilan `transition`-funktiolla. Tilan tallennus ja jatkaminen kuuluvat CLI:n kulkuun (M6). Luvun 4 tiedostolistassa ei ole tilatiedostoa, joten siitä tehdään SPEC-ehdotus M6:ssa.
+- **Rajapintojen lukitus ennen rinnakkaista toteutusta ja `needs_update`** tulevat yhdistämisjonon kanssa v0.2:ssa.
 
 ## v0.1 M3: `runtime`-paketti (valmis 2026-11-27)
 

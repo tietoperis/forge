@@ -6,6 +6,7 @@ import {
   DeviationSchema,
   FindingSchema,
   RequirementSchema,
+  SessionsFileSchema,
   TaskGraphFileSchema,
   WorkPlanSchema,
   type ForgeEvent,
@@ -22,6 +23,7 @@ const DOCS = {
   findings: { path: (p: ForgePaths) => p.findings, format: "json", schema: z.array(FindingSchema) },
   deviations: { path: (p: ForgePaths) => p.deviations, format: "json", schema: z.array(DeviationSchema) },
   requirements: { path: (p: ForgePaths) => p.requirements, format: "yaml", schema: z.array(RequirementSchema) },
+  sessions: { path: (p: ForgePaths) => p.sessions, format: "json", schema: SessionsFileSchema },
 } as const;
 
 export type DocName = keyof typeof DOCS;

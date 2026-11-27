@@ -187,3 +187,12 @@ describe("agent turn limits", () => {
     expect(() => parseConfig({ agents: { maxTurns: { coder: 10 } } })).toThrow(/agents\.maxTurns\.coder: unknown key/);
   });
 });
+
+describe("baseline thresholds", () => {
+  it("default to 25/40 must-requirements and 2/6 components", () => {
+    expect(defaultConfig().orchestration.baseline).toEqual({ mustRequirements: { M: 25, L: 40 }, components: { M: 2, L: 6 } });
+  });
+  it("reject L not above M", () => {
+    expect(() => parseConfig({ orchestration: { baseline: { components: { M: 3, L: 3 } } } })).toThrow(/orchestration\.baseline\.components\.L/);
+  });
+});

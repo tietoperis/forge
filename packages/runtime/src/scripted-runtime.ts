@@ -49,9 +49,11 @@ export class ScriptedRuntime implements AgentRuntime {
   private readonly recorder: RunRecorder;
   private nextSession = 1;
 
-  constructor(steps: readonly ScriptStep[], options: { recorder?: RunRecorder } = {}) {
+  /** knownSessions: sessions that exist from before, e.g. a run before a restart. */
+  constructor(steps: readonly ScriptStep[], options: { recorder?: RunRecorder; knownSessions?: readonly string[] } = {}) {
     this.steps = [...steps];
     this.recorder = options.recorder ?? noopRecorder;
+    for (const id of options.knownSessions ?? []) this.sessions.add(id);
   }
 
   run<T>(request: AgentRequest<T>): Promise<AgentResult<T>> {

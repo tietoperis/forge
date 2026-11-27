@@ -191,3 +191,16 @@ describe("types are derived from the schemas", () => {
     expectTypeOf<RoleId>().toEqualTypeOf<z.infer<typeof RoleIdSchema>>();
   });
 });
+
+describe("final_verify and roles", () => {
+  const verify = { ...reviewItem, id: "W-verify", kind: "final_verify" as const, role: undefined, taskIds: [] };
+  it("final_verify has no role", () => {
+    const { role: _omit, ...withoutRole } = verify;
+    expect(WorkItemSchema.safeParse(withoutRole).success).toBe(true);
+    expect(WorkItemSchema.safeParse({ ...withoutRole, role: "reviewer" }).success).toBe(false);
+  });
+  it("every other kind needs a role", () => {
+    const { role: _omit, ...withoutRole } = implementItem;
+    expect(WorkItemSchema.safeParse(withoutRole).error?.issues[0]?.path).toEqual(["role"]);
+  });
+});

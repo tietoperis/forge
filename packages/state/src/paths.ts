@@ -37,6 +37,7 @@ export function forgePaths(projectDir: string) {
     workplan: join(root, "workplan.json"),
     findings: join(root, "findings.json"),
     deviations: join(root, "deviations.json"),
+    sessions: join(root, "sessions.json"),
     handoffsDir: join(root, "handoffs"),
     handoff: (n: number) => join(root, "handoffs", `${positiveInt(n, "handoff number")}.md`),
     logDir: log,

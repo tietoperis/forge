@@ -188,6 +188,9 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.15.0)
+      '@forge/engine':
+        specifier: workspace:*
+        version: link:packages/engine
       '@forge/runtime':
         specifier: workspace:*
         version: link:packages/runtime
@@ -212,6 +215,21 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(yaml@2.9.1))
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/engine:
+    dependencies:
+      '@forge/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@forge/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@forge/state':
+        specifier: workspace:*
+        version: link:../state
       zod:
         specifier: 4.6.7
         version: 4.6.7

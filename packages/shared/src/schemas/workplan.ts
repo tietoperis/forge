@@ -44,7 +44,8 @@ export const WorkItemSchema = z
   .strictObject({
     id: IdSchema,
     kind: WorkItemKindSchema,
-    role: RoleIdSchema,
+    /** Missing only for final_verify, which the Engine runs through the gates (SPEC ch. 9). */
+    role: RoleIdSchema.optional(),
     dependsOn: z.array(IdSchema),
     taskIds: z.array(IdSchema),
     inputs: z.array(ArtifactRefSchema),
@@ -53,7 +54,11 @@ export const WorkItemSchema = z
     session: WorkItemSessionSchema,
     status: WorkItemStatusSchema,
   })
-  .refine((item) => !ROLES[item.role].freshContext || item.session === "new", {
+  .refine((item) => (item.kind === "final_verify") === (item.role === undefined), {
+    message: "final_verify has no role; every other work item has one",
+    path: ["role"],
+  })
+  .refine((item) => item.role === undefined || !ROLES[item.role].freshContext || item.session === "new", {
     message: 'checking roles always start with a fresh context (session "new")',
     path: ["session"],
   });

@@ -48,8 +48,15 @@ mechanisms: # every mechanism can be switched off for ablation (SPEC ch. 14)
   uiReview: true
   dynamicPlan: true # PM work plan; false = baseline plan (SPEC ch. 9)
 
-orchestration: {}
+orchestration:
   # maxConcurrency: 2 # lowers the profile's ceiling; unset = profile ceiling (v0.1 runs at 1)
+  baseline: # deterministic baseline profile thresholds (SPEC ch. 9)
+    mustRequirements:
+      M: 25
+      L: 40
+    components:
+      M: 2
+      L: 6
 
 plan:
   maxAgentRuns: 15
