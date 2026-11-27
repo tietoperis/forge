@@ -3,9 +3,41 @@
 ## Tila
 
 - **Versio:** v0.1 (ydin)
-- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1 (2026-11-27).
-- **Seuraavaksi:** v0.1 M2, eli `state`-paketti (SPEC luku 18).
+- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1 ja M2 (2026-11-27).
+- **Seuraavaksi:** v0.1 M3, eli `runtime`-paketti (SPEC luku 18). M3:ssa tehdään oikeita mallikutsuja (yksi savutestiajo), joten ajot kerrotaan suunnitelmassa etukäteen.
 - **Suunnitelma:** SPEC v1.2 (2026-11-27) ja M1:n alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+
+## v0.1 M2: `state`-paketti (valmis 2026-11-27)
+
+| DoD | Tila | Näyttö |
+| --- | --- | --- |
+| Testit `.forge/`-tiedostoille | täyttyi | `packages/state/test/store.test.ts`: kerrosrakenne, jokaisen tyypitetyn dokumentin (tasks, workplan, findings, deviations, requirements.yaml) kirjoitus ja luku, tekstitiedostot ja ADR:t, rikkinäinen tiedosto nimetään virheessä, polkukarkaamiset hylätään |
+| Atomiset kirjoitukset | täyttyi | `atomic.test.ts`: luonti ja korvaus jättämättä väliaikaistiedostoja; epäonnistuminen ennen renamea säilyttää vanhan sisällön; `cleanupStaleTemp` |
+| Tapahtumaloki gitin ulkopuolella | täyttyi | `store.test.ts` "creates the .forge layout and keeps the log out of git": oikealla `git status` -komennolla näkyvät vain `.forge/.gitignore` ja `.forge/spec.md`, eivät `log/events.jsonl` ja `log/runs/` |
+| Keskeytetty kirjoitus | täyttyi | `atomic.test.ts` "interrupted write": lapsiprosessi kirjoittaa 1 Mt:n tiedostoa, ja se tapetaan SIGKILLillä 20 kertaa. Tiedosto on aina joko kokonaan vanha tai kokonaan uusi, ja 8/20 tappoa osui kesken kirjoituksen (väliaikaistiedosto jäi). Testi kaatui, kun atominen kirjoitus korvattiin suoralla kirjoituksella (tarkistettu käsin). `event-log.test.ts`: tapettu lisääjä jättää aina kelvollisen lokin, jossa seq on aukoton (10 kierrosta); katkennut viimeinen rivi katkaistaan ja kirjataan `log.recovered`-tapahtumana; rikkinäinen keskirivi ja aukko seq:ssä ovat virheitä |
+| Tapahtuma ennen tilamuutosta | täyttyi | `store.test.ts` "commit": tapahtuma kirjataan ennen tiedostoja; virheellinen kirjoitus ei kirjoita mitään, ei edes tapahtumaa; tiedostokirjoituksen epäonnistuessa tapahtuma jää lokiin |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` | läpi | `pnpm test`: 9 testitiedostoa, 189 testiä, tyyppivirheitä 0; typecheck ja lint päättyvät koodiin 0; `node --test thin/test/*.test.mjs` 21/21 |
+
+Savuajoja ja mallikutsuja ei tehty, eikä niitä tarvittu.
+
+**Tiedostot:** `packages/state/src/` (`paths.ts`, `atomic.ts`, `event-log.ts`, `store.ts`, `errors.ts`) ja `packages/state/test/` (testit sekä `fixtures/` lapsiprosessiskripteille, jotka Node 26 ajaa suoraan TypeScriptinä).
+
+**Päätökset (käyttäjä hyväksyi 2026-11-27, SPEC luvut 4 ja 20)**
+
+- Ohitussääntö on `.forge/.gitignore`-tiedostossa (`log/`), joten projektin omaa `.gitignore`-tiedostoa ei muokata.
+- Katkennut viimeinen lokirivi katkaistaan avattaessa, ja `log.recovered`-tapahtuma kirjaa pudotettujen tavujen määrän ja ensimmäisen kilotavun.
+- `questions.json`- ja `criteria.yaml`-skeemat tulevat M6:ssa.
+- **`StateStore.commit(event, writes)` on ainoa tapa muuttaa tilaa.** Se validoi kaikki kirjoitukset, kirjaa sitten tapahtuman ja kirjoittaa lopuksi tiedostot atomisesti. Transkriptit kirjoitetaan erikseen `appendRunRecord`-metodilla, koska ne ovat lokia eivätkä tilaa.
+- Epäonnistunut lisäys merkitsee lokin rikkinäiseksi, ja seuraavat lisäykset epäonnistuvat, kunnes loki avataan uudelleen ja katkennut rivi korjataan.
+
+**Havainnot**
+
+- SIGKILL ei katkaise ytimessä jo käynnissä olevaa `write()`-kutsua, joten tapettu lisääjä ei käytännössä jätä katkennutta riviä (0/10 sekä 64 kt:n että 1 Mt:n tapahtumilla). Katkennut rivi syntyy virtakatkosta, käyttöjärjestelmän kaatumisesta tai täydestä levystä, ja sen käsittely on testattu deterministisesti.
+
+**Avoimet asiat M2:n jälkeen**
+
+- Lukkotiedostoa kahden Forge-prosessin estämiseksi samassa projektissa ei ole. Asia päätetään CLI:n kanssa M6:ssa.
+- Jos tiedoston kirjoitus epäonnistuu tapahtuman jälkeen, tapahtuma jää lokiin ilman tilamuutosta. Tämä on hyväksytty ristiriita v0.4:ään asti, jolloin tila rakennetaan lokista (SPEC luku 4).
 
 ## v0.1 M1: monorepo ja `shared`-paketti (valmis 2026-11-27)
 
