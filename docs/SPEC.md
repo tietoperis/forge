@@ -128,7 +128,7 @@ Tilauksen käyttörajat (5 tunnin ikkuna ja viikkoraja) ovat Forgen todellinen r
 
 Budjetti määritellään agenttiajoina ja tokeneina komento- ja vaihekohtaisesti, esimerkiksi `plan.maxAgentRuns: 15`, `plan_hard.maxAgentRuns: 40`, `build.maxImproveRounds: 3`. Ylitys pysäyttää vaiheen hallitusti ja raportoi tilanteen; se ei koskaan jatka hiljaa.
 
-Buildin agenttiajojen katto skaalautuu suunnitelman kokoon: `build.agentRuns: { base, perTask, ceiling }`, ja katto on `min(ceiling, base + perTask × tehtävien määrä)`. Ennen APPROVEa katto on `base`; hyväksynnän jälkeen Engine laskee sen tehtävistä ja kirjaa sen tapahtumaksi. `ceiling` on ehdoton yläraja, joten iso suunnitelma ei voi kasvattaa budjettia rajatta.
+Buildin agenttiajojen katto skaalautuu suunnitelman kokoon: `build.agentRuns: { base, perTask, ceiling }`, ja katto on `min(ceiling, base + perTask × tehtävien määrä)`. Ennen APPROVEa katto on `base`; hyväksynnän jälkeen Engine laskee sen tehtävistä ja kirjaa sen tapahtumaksi. `ceiling` on ehdoton yläraja, joten iso suunnitelma ei voi kasvattaa budjettia rajatta. Oletus on `{ base: 20, perTask: 3, ceiling: 60 }` (0.0.1-thin, K4).
 
 Kokoluokkien M ja L projektit (luku 5) kestävät todennäköisesti usean 5 tunnin ikkunan yli. APPROVE-yhteenvedon käyttöarvio kertoo tämän etukäteen.
 
@@ -199,9 +199,29 @@ type Task = {
   interfacesTouched: string[];  // vaikutusanalyysia varten
   status: "pending" | "ready" | "running" | "blocked" | "needs_update"
         | "verifying" | "done" | "failed" | "escalated" | "cancelled";
+  acceptance: string[];         // tehtävän hyväksymisehdot (luku 9)
   attempts: number;
   planVersion: number;          // minkä suunnitelmaversion mukaan tehty
 };
+
+type TaskGraphFile = {          // tasks.json
+  planVersion: number;
+  sharedPaths: string[];        // tiedostot, joita lähes jokainen tehtävä muuttaa (luku 9)
+  tasks: Task[];
+};
+
+type RoleId = "pm" | "prompt-reader" | "spec-analyst" | "architect"
+  | "proposer-conventional" | "proposer-unconventional" | "critic" | "judge"
+  | "spike-runner" | "test-author" | "implementer" | "reviewer" | "ui-reviewer"
+  | "explorer";                 // samat nimet kuin prompts/roles/-tiedostoilla (luku 16)
+
+type ArtifactRef = {
+  path: string;                 // suhteessa projektin juureen
+  kind?: string;                // esim. "spec", "requirements", "diff"
+};
+
+type FailureKind = "code_error" | "flaky_test" | "environment" | "invalid_output"
+  | "path_violation" | "rate_limited" | "plan_defect" | "stuck";  // luku 10
 
 type Finding = {
   id: string;
@@ -453,7 +473,8 @@ type WorkItem = {
   inputs: ArtifactRef[];
   writablePaths: string[];         // tyhjä = vain luku
   session: "new" | { group: string };  // tarkistavat roolit aina "new"
-  status: "pending" | "ready" | "running" | "merging" | "done" | "failed" | "cancelled";
+  status: "pending" | "ready" | "running" | "merging" | "needs_update"
+        | "done" | "failed" | "cancelled";
 };
 ```
 
@@ -482,7 +503,8 @@ Perustaso estää PM:ää yli- tai aliarvioimasta projektia täysin. Engine lask
 
 - PM saa valita profiilin enintään yhden askeleen päästä perustasosta. Suurempi poikkeama vaatii käyttäjän hyväksynnän APPROVEssa.
 - Agenttiajojen ja tokenien katot (luku 3) koskevat koko työgraafia. Samanaikaisuus ei kasvata budjettia vaan kuluttaa sitä nopeammin.
-- Käyttäjä voi laskea samanaikaisuuden kattoa (`orchestration.maxConcurrency`), jotta käyttörajat eivät täyty liian nopeasti.
+- Käyttäjä voi laskea samanaikaisuuden kattoa (`orchestration.maxConcurrency`), jotta käyttörajat eivät täyty liian nopeasti. Asetus on valinnainen; jos sitä ei ole, katto on profiilin katto. v0.1 rajaa katon arvoon 1.
+- Pisteytyksen kynnysarvojen avaimet (`orchestration.baseline`) määritellään v0.1:n M4:ssä yhdessä pisteytysalgoritmin kanssa.
 
 **SKELETON-vaihe**
 
@@ -1018,12 +1040,12 @@ Forgea ei rakenneta yhdellä promptilla. Jokainen versio jaetaan virstanpylväis
 | --- | --- | --- |
 | M1 | Monorepo, `shared`-paketti: Zod-skeemat (luku 4), konfiguraation lataus, mekanismiliput ja kokoprofiilit | Skeemojen ja konfiguraation yksikkötestit vihreänä |
 | M2 | `state`-paketti: `.forge/`-tiedostot, atomiset kirjoitukset, tapahtumaloki gitin ulkopuolella | Testit, myös keskeytetty kirjoitus |
-| M3 | `runtime`-paketti: `AgentRuntime`, `ScriptedRuntime`, `SdkRuntime` tilausautentikoinnilla, tulosten validointi, käytön kirjaus, session jatkaminen | Skenaariotestit vihreänä; yksi oikea savutestiajo palauttaa skeeman mukaisen tuloksen ja jatkaa samaa sessiota toisessa kutsussa |
-| M4 | `engine`-ydin: tilasiirtymät profiileineen, työgraafi ja ajoittaja (katto 1), deterministinen perustaso ja perustason työsuunnitelma, Gate Runner, polkurajat, hookit ja ajon jälkeinen diff-tarkistus | Skenaariotestit `ScriptedRuntime`-vastauksilla; ajoittaja noudattaa riippuvuuksia ja kirjoitusalueita; kielletty kirjoitus estyy myös shell-komennolla tehtynä |
-| M5 | Peruskontti ja `bin/forge`: kuva, kansion liitos, erillinen agenttikäyttäjä, tokenin välitys | `forge` käynnistyy tyhjässä kansiossa; kansioeristys ja tiedosto-oikeudet todennettu |
-| M6 | Rivipohjainen CLI, INTAKE kokoprofiilin ehdotuksineen ja SPEC (Prompt Reader, Spec Analyst) | Oikea ajo tuottaa `questions.json`-, `spec.md`- ja `requirements.yaml`-tiedostot |
-| M7 | Kevyt suunnitelma, APPROVE-yhteenveto, peräkkäinen build jatkuvalla Implementer-sessiolla, portit, loppuraportti | CLI-työkalun vertailuspeksi menee läpi alusta loppuun |
-| M8 | Savuajot: `evals/smoke/run.sh`, CLI-savuspeksi näkyvine tarkistuksineen, komponenttisavut v0.1:n rooleille | Päästä päähän -savu ja komponenttisavut vihreänä; tulokset `evals/smoke/results/`-hakemistossa |
+| M3 | `runtime`-paketti: `AgentRuntime`, `ScriptedRuntime`, `SdkRuntime` tilausautentikoinnilla, tulosten validointi, käytön kirjaus, session jatkaminen, rajavirheiden luokitus | Skenaariotestit vihreänä; rajavirhe luokitellaan rakenteisista virhekentistä, kun niitä on, ja jokaiselle tunnetulle rajaviestille (myös "You've hit your session limit") on testi; yksi oikea savutestiajo palauttaa skeeman mukaisen tuloksen ja jatkaa samaa sessiota toisessa kutsussa |
+| M4 | `engine`-ydin: tilasiirtymät profiileineen, työgraafi ja ajoittaja (katto 1), deterministinen perustaso ja perustason työsuunnitelma | Skenaariotestit `ScriptedRuntime`-vastauksilla; ajoittaja noudattaa riippuvuuksia ja kirjoitusalueita; perustaso ja perustason suunnitelma testattu |
+| M5 | Eristys ja polkurajat: peruskontti ja `bin/forge` (kuva, kansion liitos, erillinen agenttikäyttäjä, tokenin välitys), tiedosto-oikeudet, `canUseTool`-polkurajat, hookit ja ajon jälkeinen diff-tarkistus | `forge` käynnistyy tyhjässä kansiossa; kansioeristys ja tiedosto-oikeudet todennettu; kielletty kirjoitus estyy kaikilla kolmella kerroksella, myös shell-komennolla tehtynä |
+| M6 | Rivipohjainen CLI, INTAKE kokoprofiilin ehdotuksineen ja SPEC (Prompt Reader, Spec Analyst), ensimmäinen CLI-savuspeksi näkyvine tarkistuksineen | Oikea ajo savuspeksillä tuottaa `questions.json`-, `spec.md`- ja `requirements.yaml`-tiedostot |
+| M7 | Kevyt suunnitelma, APPROVE-yhteenveto, peräkkäinen build jatkuvalla Implementer-sessiolla, Gate Runner ja portit, loppuraportti | CLI-savuspeksi menee läpi alusta loppuun |
+| M8 | Savuajot: `evals/smoke/run.sh`, komponenttisavut v0.1:n rooleille, cli-bank alusta loppuun | Päästä päähän -savu ja komponenttisavut vihreänä; tulokset `evals/smoke/results/`-hakemistossa; cli-bank päätyy DONE-tilaan Forgen omilla porteilla vihreänä ja loppuraportti syntyy (piilotettua testisarjaa ei ajeta, koska se olisi versioiden välinen vertailu, luku 14) |
 
 ## 19. Projektitilat, rajaukset ja myöhemmät laajennukset
 
@@ -1069,6 +1091,12 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Eval (luvut 1, 14 ja 15):** täysi vertailu vain tarkistuspisteissä (v0.3 ja v0.5), vaikeampi speksi tarkistuspisteeseen, haaran A tulosten uudelleenkäyttö. Versioiden välillä komponentti- ja päästä päähän -savuajot savuspekseillä ilman piilotettuja testisarjoja. Mekanismi voi tulla versioon ilman eval-näyttöä, jos se merkitään rekisteriin ja todennetaan seuraavassa tarkistuspisteessä. Kompromissi jatkuvaan mittaamiseen on tietoinen: versioiden välillä tiedetään vain, toimiiko muutos, ei sitä, parantaako se tulosta.
 - **Toteutusvaiheet (luku 18):** kahdeksan vaihetta. Samanaikaisuus v0.2:ssa, dynaaminen orkestrointi v0.3:ssa, kestävyys v0.4:ssä, Existing Project Mode v0.5:ssä, interaktiivisuus v0.6:ssa ja Arena v0.7:ssä. Rinnakkaisuus ei ole enää ehdollinen. v0.1:n eval-virstanpylväs M8 korvataan savuajoilla.
 - **v0.0:n päätös (luku 18):** K4 päätettiin 25/27 ajoon. Ohut versio ei voittanut haaraa B, ja käyttäjä päätti jatkaa Enginen rakentamista.
+
+### Tarkennukset v0.1:n M1:n alussa (2026-11-27)
+
+- **Tietomallit (luvut 4 ja 9):** `RoleId`, `ArtifactRef`, `FailureKind` ja `TaskGraphFile` määritelty; `sharedPaths` tallennetaan `tasks.json`:iin; `Task` saa kentän `acceptance`; `WorkItem.status` saa tilan `needs_update`, jota luku 9 jo käytti.
+- **Oletusarvot (luvut 3 ja 9):** `build.agentRuns` 20/3/60; `orchestration.maxConcurrency` on valinnainen, ja v0.1 rajaa katon arvoon 1; `orchestration.baseline` -avaimet määritellään M4:ssä.
+- **v0.1:n virstanpylväät (luku 18):** Gate Runner siirtyy M4:stä M7:ään, ja polkurajat, hookit ja diff-tarkistus siirtyvät M5:een tiedosto-oikeuksien kanssa. Ensimmäinen CLI-savuspeksi siirtyy M8:sta M6:een, jotta M6:n ja M7:n oikeat ajot käyttävät sitä. cli-bank-ajo siirtyy M8:aan, ja "menee läpi" tarkoittaa DONE-tilaa Forgen omilla porteilla ilman piilotettua testisarjaa. M3:n DoD:hen lisätään rajaviestien luokitus.
 
 ### Tarkennukset K4:n osan 1 jälkeen (2026-11-18)
 
