@@ -86,7 +86,12 @@ interface AgentRuntime {
 type AgentRequest = {
   role: RoleId;
   model: ModelId;              // konfiguraatiosta, ei kovakoodattu
+  systemPrompt: string;        // constitution + roolitiedosto (luku 16)
   promptVersion: string;       // ks. luku 16
+  prompt: string;              // tehtäväviesti: tehtävä, porttien tulokset, validointivirhe
+  cwd: string;                 // projektin juuri tai työyksikön worktree
+  runId?: string;              // transkriptin nimi; Runtime generoi, jos puuttuu
+  taskId?: string;             // tehtävä, jota ajo koskee (lokiin ja ScriptedRuntimelle)
   inputs: ArtifactRef[];       // vain tehtävän tarvitsemat artefaktit
   session: "new" | { resume: string };  // tarkistavat roolit aina "new"; Implementer jatkaa (luku 9)
   allowedTools: string[];
@@ -98,10 +103,20 @@ type AgentRequest = {
 type AgentResult =
   | { ok: true; output: unknown; usage: Usage; transcriptRef: string;
       sessionId: string; contextUsed: number }   // contextUsed = osuus konteksti-ikkunasta
-  | { ok: false; failure: FailureKind; detail: string; usage: Usage };
+  | { ok: false; failure: AgentFailureKind; detail: string; usage: Usage;
+      sessionId?: string; transcriptRef?: string; resetsAt?: string };  // resetsAt vain rate_limited
+
+type AgentFailureKind = "invalid_output" | "rate_limited" | "environment"
+  | "max_turns" | "aborted" | "agent_error";
 ```
 
 Toteutuksia on kaksi: `SdkRuntime` (oikea Agent SDK) ja `ScriptedRuntime` (ennalta kirjoitetut vastaukset testeihin, ks. luku 15).
+
+- Runtime validoi tuloksen `outputSchema`-skeemaa vasten. Epäkelpo tulos yritetään kerran uudelleen samassa sessiossa validointivirheen kanssa, ja toinen epäonnistuminen on `invalid_output` (luku 6).
+- Tarkistava rooli (Reviewer, Test Author, Critic, Judge, UI Reviewer) ei voi jatkaa sessiota. Pyyntö, jossa se jatkaa sessiota, on ohjelmointivirhe.
+- Rajavirhe luokitellaan ensisijaisesti SDK:n rakenteisista kentistä (`rate_limit_event`, jonka tila on `rejected`, viestin virhe `rate_limit`, HTTP 429) ja vasta sitten tunnetuista viesteistä. Ylikuormitus (`overloaded`, 5xx) SDK:n omien uusintayritysten jälkeen on `environment`, ei `rate_limited`.
+- Subscription-tilassa Runtime poistaa `ANTHROPIC_API_KEY`-muuttujan agenttiprosessin ympäristöstä, jotta API-avain ei ohita tilausta huomaamatta. Agentit eivät lataa käyttäjän tai projektin Claude Code -asetuksia (`settingSources: []`).
+- Roolikohtainen vuororaja on konfiguraatiossa (`agents.maxTurns.<rooli>`).
 
 ## 3. Autentikointi ja käyttörajat
 
@@ -1100,6 +1115,10 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Tietomallit (luvut 4 ja 9):** `RoleId`, `ArtifactRef`, `FailureKind` ja `TaskGraphFile` määritelty; `sharedPaths` tallennetaan `tasks.json`:iin; `Task` saa kentän `acceptance`; `WorkItem.status` saa tilan `needs_update`, jota luku 9 jo käytti.
 - **Oletusarvot (luvut 3 ja 9):** `build.agentRuns` 20/3/60; `orchestration.maxConcurrency` on valinnainen, ja v0.1 rajaa katon arvoon 1; `orchestration.baseline` -avaimet määritellään M4:ssä.
 - **v0.1:n virstanpylväät (luku 18):** Gate Runner siirtyy M4:stä M7:ään, ja polkurajat, hookit ja diff-tarkistus siirtyvät M5:een tiedosto-oikeuksien kanssa. Ensimmäinen CLI-savuspeksi siirtyy M8:sta M6:een, jotta M6:n ja M7:n oikeat ajot käyttävät sitä. cli-bank-ajo siirtyy M8:aan, ja "menee läpi" tarkoittaa DONE-tilaa Forgen omilla porteilla ilman piilotettua testisarjaa. M3:n DoD:hen lisätään rajaviestien luokitus.
+
+### Tarkennukset v0.1:n M3:n alussa (2026-11-27)
+
+- **AgentRuntime (luku 2):** `AgentRequest` saa kentät `systemPrompt`, `prompt`, `cwd`, `runId` ja `taskId`. Epäonnistuneella tuloksella on oma `AgentFailureKind`-luokituksensa sekä `sessionId`, `transcriptRef` ja `resetsAt`. Tuloksen validointi ja yksi uusintayritys ovat Runtimessa. Tarkistava rooli ei voi jatkaa sessiota. Rajavirheet luokitellaan ensin rakenteisista kentistä, ja ylikuormitus on `environment`. Subscription-tilassa `ANTHROPIC_API_KEY` poistetaan agenttiprosessin ympäristöstä. Vuororajat ovat konfiguraatiossa (`agents.maxTurns`).
 
 ### Tarkennukset v0.1:n M2:n alussa (2026-11-27)
 
