@@ -5,7 +5,7 @@ export default defineConfig({
     include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts", "tests/scenarios/**/*.test.ts"],
     typecheck: {
       enabled: true,
-      include: ["packages/*/test/**/*.test.ts"],
+      include: ["packages/*/test/**/*.test.ts", "tests/scenarios/**/*.test.ts"],
       tsconfig: "./tsconfig.test.json",
     },
   },

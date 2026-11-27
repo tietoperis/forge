@@ -1,0 +1,46 @@
+{
+  "smoke": "m3-runtime-session",
+  "ts": "2026-11-27T15:24:50.440Z",
+  "passed": false,
+  "checks": {
+    "call1SchemaValid": false,
+    "call1Word": false,
+    "call2SchemaValid": false,
+    "sameSession": false,
+    "call2RecalledWord": false
+  },
+  "forge": {
+    "version": "0.1.0",
+    "milestone": "M3"
+  },
+  "model": "claude-haiku-5-5",
+  "sdk": "0.3.332",
+  "claudeCode": "2.1.332",
+  "authMode": "subscription",
+  "mechanisms": "n/a (runtime component smoke)",
+  "promptVersions": {
+    "smoke": "smoke-m3@1"
+  },
+  "calls": [
+    {
+      "ok": false,
+      "failure": "agent_error",
+      "detail": "Claude Code process exited with code 1. stderr: Error: --json-schema is not a valid JSON Schema: no schema with key or ref \"https://json-schema.org/draft/2020-12/schema\"",
+      "sessionId": null,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "costUsd": 0,
+        "numTurns": 0,
+        "durationMs": 0,
+        "byModel": {}
+      }
+    }
+  ],
+  "events": [
+    "agent.started",
+    "agent.finished"
+  ]
+}

@@ -5,3 +5,4 @@ export * from "./finding.ts";
 export * from "./deviation.ts";
 export * from "./event.ts";
 export * from "./workplan.ts";
+export * from "./agent.ts";

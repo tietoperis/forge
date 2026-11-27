@@ -171,3 +171,19 @@ describe("mergeConfig", () => {
     expect(base).toEqual({ a: { b: 1 } });
   });
 });
+
+describe("agent turn limits", () => {
+  it("default to the 0.0.1-thin values and 30 for other roles", () => {
+    const { maxTurns } = defaultConfig().agents;
+    expect(maxTurns.implementer).toBe(120);
+    expect(maxTurns["test-author"]).toBe(60);
+    expect(maxTurns.reviewer).toBe(50);
+    expect(maxTurns.architect).toBe(40);
+    expect(maxTurns.pm).toBe(30);
+  });
+
+  it("can be overridden per role and reject unknown roles", () => {
+    expect(parseConfig({ agents: { maxTurns: { implementer: 200 } } }).agents.maxTurns.implementer).toBe(200);
+    expect(() => parseConfig({ agents: { maxTurns: { coder: 10 } } })).toThrow(/agents\.maxTurns\.coder: unknown key/);
+  });
+});

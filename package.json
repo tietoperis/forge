@@ -8,15 +8,19 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "pnpm -r --no-bail typecheck",
+    "typecheck": "pnpm -r --no-bail typecheck && tsc -p tests/tsconfig.json",
     "lint": "eslint ."
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@forge/runtime": "workspace:*",
+    "@forge/shared": "workspace:*",
+    "@forge/state": "workspace:*",
     "@types/node": "26.6.11",
     "eslint": "10.15.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
   }
 }

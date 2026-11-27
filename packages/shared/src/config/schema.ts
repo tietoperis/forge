@@ -9,6 +9,19 @@ const modelShape = Object.fromEntries(
 
 const positiveInt = z.int().positive();
 
+/** Default turn limits per role (from 0.0.1-thin, K4); roles not listed get 30. */
+const DEFAULT_MAX_TURNS: Partial<Record<RoleId, number>> = {
+  "prompt-reader": 30,
+  architect: 40,
+  critic: 30,
+  "test-author": 60,
+  implementer: 120,
+  reviewer: 50,
+};
+const maxTurnsShape = Object.fromEntries(
+  ROLE_IDS.map((role) => [role, positiveInt.default(DEFAULT_MAX_TURNS[role] ?? 30)]),
+) as Record<RoleId, z.ZodDefault<typeof positiveInt>>;
+
 /**
  * forge.config.yaml and .forge/config.yaml (SPEC ch. 3, 6, 9 and 14). Every key has a default,
  * so a file only names what it overrides. Unknown keys are errors: a mistyped mechanism flag
@@ -21,6 +34,12 @@ export const ForgeConfigSchema = z.strictObject({
     })
     .prefault({}),
   models: z.strictObject(modelShape).prefault({}),
+  agents: z
+    .strictObject({
+      /** AgentRequest.limits.maxTurns per role (SPEC ch. 2). */
+      maxTurns: z.strictObject(maxTurnsShape).prefault({}),
+    })
+    .prefault({}),
   mechanisms: MechanismsSchema.prefault({}),
   orchestration: z
     .strictObject({

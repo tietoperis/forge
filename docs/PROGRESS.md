@@ -3,9 +3,57 @@
 ## Tila
 
 - **Versio:** v0.1 (ydin)
-- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1 ja M2 (2026-11-27).
-- **Seuraavaksi:** v0.1 M3, eli `runtime`-paketti (SPEC luku 18). M3:ssa tehdään oikeita mallikutsuja (yksi savutestiajo), joten ajot kerrotaan suunnitelmassa etukäteen.
+- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1, M2 ja M3 (2026-11-27).
+- **Seuraavaksi:** v0.1 M4, eli `engine`-ydin: tilasiirtymät, työgraafi ja ajoittaja (katto 1) sekä perustaso ja perustason suunnitelma (SPEC luku 18).
 - **Suunnitelma:** SPEC v1.2 (2026-11-27) ja M1:n alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+
+## v0.1 M3: `runtime`-paketti (valmis 2026-11-27)
+
+| DoD | Tila | Näyttö |
+| --- | --- | --- |
+| Skenaariotestit vihreänä | täyttyi | `tests/scenarios/runtime-sessions.test.ts` (`ScriptedRuntime` ja oikea `StateStore`): Implementer jatkaa sessiota tehtävästä toiseen; tarkistavat roolit aloittavat aina uuden session, eikä niiden sessiota voi jatkaa; epäkelpo tulos yritetään kerran uudelleen samassa sessiossa ja toinen epäonnistuminen on `invalid_output`; rajavirhe pysäyttää ajon `resetsAt`-ajan kanssa; transkripti tallentuu `.forge/log/runs/`-hakemistoon ja `agent.started`/`agent.finished`-tapahtumat käyttötietoineen tapahtumalokiin |
+| Rajavirheet rakenteisista kentistä ja jokainen tunnettu viesti testattu | täyttyi | `packages/runtime/test/limits.test.ts`: hylätty `rate_limit_event`, viestin virhe `rate_limit` ja HTTP 429 luokitellaan ennen tekstiä; jokaiselle kuudelle viestimallille on testi, myös "You've hit your session limit" (thin-bugi); ylikuormitus ja 5xx ovat `environment` |
+| `SdkRuntime` tilausautentikoinnilla, validointi, käytön kirjaus, session jatkaminen | täyttyi | `sdk-runtime.test.ts` (SDK-viestisarjat ilman mallikutsuja): optioiden muunnos (`tools`, `settingSources: []`, `outputFormat`, `resume`, `maxTurns`), `ANTHROPIC_API_KEY` poistetaan subscription-tilassa, työkalukutsut kulkevat `canUseTool`-politiikan kautta, käyttö ja `contextUsed`, uusintayritys samassa sessiossa, `max_turns`, käynnistysvirhe |
+| Yksi oikea savutestiajo palauttaa skeeman mukaisen tuloksen ja jatkaa samaa sessiota | täyttyi | `node packages/runtime/smoke/session.ts`, kaksi Haiku 5.5 -kutsua: kutsu 1 palautti `{"word":"tangerine-47","remembered":true}`, ja kutsu 2 jatkoi samaa sessiota (`4d5c1a68-…`) ja palautti saman sanan. Tulos: `evals/smoke/results/m3-runtime-session-2026-11-27T15-25-21-169Z.json`, arvioitu hinta yhteensä noin 0,001 USD. Transkriptin `apiKeySource` on `none`, eli ajo käytti OAuth-tilausta eikä API-avainta |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` | läpi | `pnpm test`: 13 testitiedostoa, 294 testiä, tyyppivirheitä 0; `pnpm typecheck` kattaa nyt myös `tests/`-hakemiston; lint päättyy koodiin 0; `node --test thin/test/*.test.mjs` 21/21 |
+
+**Oikeat mallikutsut:** hyväksytty 2 kutsua Haiku 5.5:llä (enintään 4, jos uusintayritys tarvitaan); toteutui 2. Ensimmäinen ajoyritys kaatui ennen mallikutsua (ks. havainnot), eikä se kuluttanut käyttöä. Sen tulos on tallennettu: `evals/smoke/results/m3-runtime-session-2026-11-27T15-24-50-440Z.json`.
+
+**Tiedostot**
+
+- `packages/shared/src/schemas/agent.ts`: `UsageSchema`, `AgentFailureKindSchema`, `addUsage`.
+- Konfiguraatioon lisättiin `agents.maxTurns.<rooli>` (oletukset `thin/flags.json`:sta, muille 30).
+- `packages/runtime/src/`:
+  - `types.ts`: `AgentRuntime`, `AgentRequest`, `AgentResult`, `RunRecorder`
+  - `attempt.ts`: `runWithValidation`, yhteinen validointi ja uusintayritys
+  - `limits.ts`: `classifyFailure`
+  - `sdk-runtime.ts`, `scripted-runtime.ts`
+  - `prompts.ts`: `loadRolePrompt`
+  - `recorder.ts`: `storeRecorder`
+- `packages/runtime/smoke/session.ts`.
+- `tests/scenarios/runtime-sessions.test.ts` ja `tests/tsconfig.json`.
+
+**Päätökset (käyttäjä hyväksyi 2026-11-27, SPEC luvut 2 ja 20)**
+
+- **`AgentRequest` sai kentät** `systemPrompt`, `prompt`, `cwd`, `runId` ja `taskId`. Epäonnistuneella tuloksella on oma `AgentFailureKind` sekä `sessionId`, `transcriptRef` ja `resetsAt`.
+- **Validointi ja yksi uusintayritys ovat Runtimessa**, joten sama logiikka koskee `SdkRuntime`- ja `ScriptedRuntime`-toteutusta.
+- **Tarkistavan roolin session jatkaminen on ohjelmointivirhe**, ja se heittää poikkeuksen.
+- **Ylikuormitus (`overloaded`, 5xx) on `environment`, ei `rate_limited`.**
+- **Agentit eivät lataa käyttäjän eikä projektin Claude Code -asetuksia** (`settingSources: []`).
+- **`tools` määrää käytettävissä olevat työkalut, eikä mitään hyväksytä automaattisesti.** Jokainen kutsu kulkee `canUseTool`-politiikan kautta, ja M5 lisää siihen polkurajat. Oletuspolitiikka sallii vain pyynnössä luetellut työkalut ja `StructuredOutput`-työkalun.
+- **Riippuvuus:** `@anthropic-ai/claude-agent-sdk` 0.3.332, jonka mukana on Claude Code 2.1.332. Alustakohtainen binääri (noin 175 Mt ladattuna) tulee valinnaisena riippuvuutena ilman asennusskriptiä, ja pnpm asentaa SDK:n vertaisriippuvuudet (`@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`) automaattisesti.
+
+**Havainnot**
+
+- **Ensimmäinen oikea ajo löysi virheen**, jota testit eivät nähneet: Zodin `z.toJSONSchema` tuottaa oletuksena draft-2020-12-viittauksen (`$schema`), ja Claude Code -CLI hylkää sen ennen mallikutsua. Korjaus: `outputJsonSchema` tuottaa draft-07:n ilman `$schema`-avainta, ja testi kiinnittää muodon. Tämä on esimerkki siitä, miksi komponenttisavu kuuluu DoD:hen.
+- **SDK lisää `StructuredOutput`-työkalun itse**, kun `outputFormat` on annettu (transkriptissä `tools: ["StructuredOutput"]`, vaikka pyynnössä oli `[]`). Ohuessa versiossa se piti lisätä käsin.
+- **OAuth-tokenilla SDK raportoi `apiKeySource: "none"`.** `/budget`-näkymän autentikointitieto (luku 3) on siksi johdettava tästä ja konfiguraation `auth.mode`-arvosta yhdessä.
+
+**Avoimet asiat M3:n jälkeen**
+
+- **Ohuen version rajavirhebugi** (`thin/lib/agent.mjs`) on yhä korjaamatta, koska ohutta versiota ei enää ajeta. Runtime luokittelee saman viestin oikein.
+- **`limits.maxTokens` ei vielä vaikuta SDK-ajoon**, koska SDK:ssa ei ole suoraa vastinetta. Tokenibudjetit toteutetaan v0.4:ssä.
+- **`apiKeySource` ei vielä kulje tulokseen.** Se näkyy transkriptissä, ja `/budget` (M6/M7) lukee sen sieltä tai lisää sen `agent.finished`-tapahtumaan.
 
 ## v0.1 M2: `state`-paketti (valmis 2026-11-27)
 

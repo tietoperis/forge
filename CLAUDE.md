@@ -11,7 +11,7 @@ Forge on henkilökohtainen, autonominen ohjelmistokehityksen harness, joka raken
 ## Nykyinen virstanpylväs
 
 Versio: v0.1 (ydin)
-Virstanpylväs: M3 (ks. SPEC luku 18, taulukko "v0.1:n virstanpylväät"). M1 ja M2 valmistuivat 2026-11-27. v0.0 päätettiin 2026-11-27.
+Virstanpylväs: M4 (ks. SPEC luku 18, taulukko "v0.1:n virstanpylväät"). M1–M3 valmistuivat 2026-11-27. v0.0 päätettiin 2026-11-27.
 
 Toteuta vain nykyinen virstanpylväs. Älä rakenna myöhempien virstanpylväiden ominaisuuksia "valmiiksi". Rajapinnat saavat kuitenkin varautua niihin siten kuin määrittely kuvaa.
 
@@ -100,3 +100,4 @@ v0.1:stä alkaen:
 - `pnpm test`
 - `pnpm typecheck`
 - `pnpm lint`
+- `node packages/runtime/smoke/session.ts`: M3:n komponenttisavu (2 oikeaa Haiku-kutsua, tilauksen token `CLAUDE_CODE_OAUTH_TOKEN`-muuttujasta tai `~/.forge/oauth_token`-tiedostosta)

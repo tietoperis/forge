@@ -21,6 +21,23 @@ models: # opus | sonnet | haiku; exact model ids are in packages/shared/src/role
   ui-reviewer: opus
   explorer: haiku
 
+agents:
+  maxTurns: # per-role turn limit of one agent run
+    pm: 30
+    prompt-reader: 30
+    spec-analyst: 30
+    architect: 40
+    proposer-conventional: 30
+    proposer-unconventional: 30
+    critic: 30
+    judge: 30
+    spike-runner: 30
+    test-author: 60
+    implementer: 120
+    reviewer: 50
+    ui-reviewer: 30
+    explorer: 30
+
 mechanisms: # every mechanism can be switched off for ablation (SPEC ch. 14)
   critic: true # critique of the light plan
   testFirst: true # acceptance tests before implementation
