@@ -37,3 +37,18 @@
 - `prompt-reader` 0.0.3: oletus, joka ratkaisee, hyväksytäänkö vai hylätäänkö syöte tai mitä käyttäjä näkee kelvollisesta syötteestä, on kysymys. Tällaiset kysytään ennen `detail`-tason kysymyksiä, ja enimmäismäärä on edelleen 7. Peruste: havainto 1. C-1 oletti syötteen muodon kysymättä, ja oletus oli väärä. Sama tapahtui K3:ssa. Ohje on yleinen eikä mainitse formaatteja.
 - Ennallaan: `constitution`, `architect` 0.0.1 ja `critic` 0.0.2.
 - cli-bankin K4-ajot (B ja C) tehtiin versioilla `prompt-reader` 0.0.2, `test-author` / `implementer` / `reviewer` 0.0.1 ja `FORGE_VERSION` 0.0.0-thin.
+
+## 0.1.0 (2026-11-28, v0.1 M6)
+
+**Syy: SPECin roolijako (luvut 6 ja 7), ei virheloki.** Tämä poikkeaa CLAUDE.md:n säännöstä, jonka mukaan promptimuutos perustellaan virhelokilla tai eval-tuloksilla. Käyttäjä hyväksyi poikkeuksen M6:n suunnitelmassa 2026-11-28. Muutos toteuttaa SPECin kuvaaman rakenteen eikä viritä laatua. Sessio ei lukenut piilotettuja testisarjoja eikä holdout-speksiä.
+
+- `prompt-reader` 0.1.0:
+  - Vaatimusten kirjoitus siirtyy Spec Analystille (v0.0:n rajaus päättyy).
+  - Uudet vaiheet: jatkokysymykset (SPEC luku 7, kohta 3, enintään 3 kierrosta) ja `spec.md`:n korjaus käyttäjän pyynnöstä.
+  - Koko intake tehdään yhdessä sessiossa.
+  - Konttiajoa koskeva huomautus (SPEC luku 7, säännöt) lisättiin kysymysvaiheeseen.
+  - Kysymysohjeet, kategoriat, 7 kysymyksen raja ja 0.0.3:n sääntö syötteen hyväksymisestä ovat ennallaan.
+- `spec-analyst` 0.1.0 (uusi):
+  - Kirjoittaa vaatimukset (sama kenttäkuvaus kuin `prompt-reader` 0.0.3:ssa) ja kriteerit (rajoitteet ja SPEC luvun 8 ulottuvuudet).
+  - Palauttaa lisäksi laajuustiedot, joista Engine laskee perustason (SPEC luku 9).
+- `eval/answerer` 0.1.0: siirretty tiedostosta `thin/agents/answerer.md` (0.0.1). Lähteiden nimet ovat nyt `answers_file` ja `judgement`. Muuten sisältö on ennallaan.
