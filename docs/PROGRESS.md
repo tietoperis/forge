@@ -43,7 +43,35 @@
 - **Promptimuutosten peruste on SPECin roolijako**, ei virheloki (poikkeus hyväksytty, `prompts/CHANGELOG.md` 0.1.0).
 - **CLI lukee syötteen jonoon** (`LineReader`). Syy: `readline/promises`-kirjaston `question()` hukkasi rivit, jotka tulivat, kun mitään kysymystä ei ollut auki, ja sulki syötteen liian aikaisin. Tämä löytyi CLI-testistä, ja se olisi rikkonut myös putkitetun syötteen.
 
-**Havainnot savuajosta (ei vielä promptimuutoksia)**
+**Korjaukset savuajon 1 jälkeen (käyttäjä hyväksyi 2026-11-28)**
+
+Käyttäjä ei halunnut jatkaa M7:ään ennen kuin intake toimii kunnolla. Savuajon 1 syyt olivat omiani, eivät mallien:
+
+1. **Engine liitti jokaisen vaiheen oletuslistan edellisten perään.** Poistettiin vain täsmälleen samat rivit, joten 11 erillistä oletusta näkyi 31:nä.
+2. **Vaikutusluokille ei ollut määritelmiä** (periytyi versiosta 0.0.3).
+3. **Oletuksista tuli `must`-vaatimuksia.**
+
+Korjaukset:
+
+- **Engine:** spec-vaiheen lista korvaa aiemmat, ja jatkokysymystarkistus lisää vain uudet. Enimmäismäärän takia oletuksiksi muutetut kysymykset (`deferredQuestions`) säilyvät aina.
+- **Promptit 0.1.1** (`prompts/CHANGELOG.md`).
+- **`/stop`**, joka kuuluu v0.1:n komentoihin (SPEC luku 18) ja jäi M6:ssa toteuttamatta. Se toimii kysymyksen kohdalla, spec-vahvistuksessa ja `forge>`-kehotteessa. `/pause` tulee vasta v0.6:ssa.
+- **Testit:** 589, kaikki läpi.
+
+| Mittari | Savuajo 1 (0.1.0) | Savuajo 2 (0.1.1) |
+| --- | --- | --- |
+| Kysymykset | 4 (1 kierros), kaikki `detail` | 8 (2 kierrosta), kaikki `scope` |
+| Vastaukset `answers.md`:stä / harkinnalla | 4 / 0 | 4 / 4 |
+| Oletukset | 31 (noin 11 erillistä) | 11, ei toistoja |
+| Vaatimukset (must) | 22 (21) | 12 (9) |
+| Oletuksesta tulleet `must`-vaatimukset | 7 | 1 (tekstitulosteen muoto) |
+| Arvioitu hinta | 0,72 USD | 0,74 USD |
+
+Tulokset: `evals/smoke/results/m6-wordfreq-intake-2026-11-28-run2/`. Savuajoja on käytetty 2 hyväksytystä kolmesta.
+
+**Uusi havainto savuajosta 2:** kysymyksiä tuli kaksi kertaa enemmän, ja 4 niistä vastattiin harkinnalla, koska `answers.md` ei kata niitä. Yksi kysymys (Q5, tekstitulosteen asettelu) koski asiaa, jonka `interface.md` jättää toteuttajalle ("layout is up to you"), vaikka prompti kieltää kysymästä liitteen ratkaisemista asioista. Kaksi muuta (Q4 UTF-8 ja Q8 kaareva heittomerkki) koskivat harvinaisia reunatapauksia. Tämä on käyttäjän huomion kustannus (SPEC periaate 9).
+
+**Havainnot savuajosta 1**
 
 - **Yliyksityiskohtaisuus:** pieneen speksiin (tavoite 3–6 vaatimusta) tuli 22 vaatimusta, joista 21 must, ja 31 oletusta. Tämä voi kasvattaa M7:n buildin ja testien kokoa. Ratkaistaan M7:n savuajojen perusteella, jos se näkyy kustannuksena tai testien määränä.
 - **Vaikutusluokat:** kaikki 4 kysymystä luokiteltiin `detail`-tasolle, vaikka ne ratkaisevat, mikä syöte hyväksytään ja mitä käyttäjä näkee. Kysymykset tulivat silti esitetyiksi, koska rajaa (7) ei ylitetty.
