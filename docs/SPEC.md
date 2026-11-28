@@ -98,6 +98,7 @@ type AgentRequest = {
   writablePaths: string[];     // tyhjä = read-only
   outputSchema: ZodSchema;     // tulos validoidaan aina
   limits: { maxTurns: number; maxTokens?: number };
+  signal?: AbortSignal;        // keskeyttää ajon (Ctrl-C, /stop)
 };
 
 type AgentResult =
@@ -162,10 +163,12 @@ Kaikki pysyvä tieto on tiedostoissa projektin `.forge/`-hakemistossa. Tila vers
 ```
 .forge/
   config.yaml           # projektin asetukset, ylikirjoittaa globaalin konfiguraation
+  project.json          # projektin tila (luku 5) ja kokoprofiilin valinta: ehdotus, perustaso ja valittu profiili
   snapshot.md           # tiivis tilannekuva, ladataan PM:lle session alussa
   intake/
     prompt.md           # alkuperäinen prompti muuttamattomana
-    questions.json      # Spec Intaken kysymykset, ehdotukset ja vastaukset
+    questions.json      # Spec Intaken kysymyskierrokset, vastaukset lähteineen, oletukset ja eteneminen
+    attachments/        # promptin liitteet (esim. kiinnitetty rajapinta)
   spec.md               # vahvistettu ymmärrys ("rakennamme X, joka tekee Y, ei Z")
   requirements.yaml     # numeroidut vaatimukset, lukitaan APPROVE-vaiheessa
   criteria.yaml         # arviointikriteerit ja ehdottomat rajoitteet suunnittelulle
@@ -398,6 +401,16 @@ Forge ei etene suunnitteluun ennen kuin käyttäjä ja PM ovat samalla sivulla. 
 3. Käyttäjä vastaa vapaasti, hyväksyy ehdotuksen ("ok") tai pyytää Forgea päättämään. Vastaukset voivat synnyttää jatkokysymyksiä, enintään 3 kierrosta.
 4. Prompt Reader kirjoittaa `spec.md`:n muodossa "Rakennamme X:n, joka tekee Y:n. Emme tee Z:aa. Oletamme A, B ja C." Samalla se ehdottaa kokoprofiilia (S, M tai L, luku 5) ja perustelee sen yhdellä virkkeellä.
 5. Käyttäjä hyväksyy `spec.md`:n. Vasta tämän jälkeen Spec Analyst kirjoittaa `requirements.yaml`- ja `criteria.yaml`-tiedostot.
+
+**Toteutus**
+
+- Prompt Reader ei ole tarkistava rooli, joten sen kysymykset, jatkokysymykset, `spec.md` ja korjaukset tehdään samassa sessiossa. `spec.md`:tä korjataan käyttäjän pyynnöstä enintään 3 kertaa.
+- Engine valvoo enimmäismäärän: jos kysymyksiä on enemmän kuin `attention.maxQuestionsPerStop`, vaikutukseltaan pienimmät muutetaan oletuksiksi ehdotetulla vastauksella. Engine numeroi kysymykset (`Q1`, `Q2`, …) kierrosten yli.
+- Vastauksen lähde kirjataan: `user`, `suggested` (käyttäjä hyväksyi ehdotuksen), `judgement` (käyttäjä pyysi Forgea päättämään) tai `answers_file` (eval- ja savuajojen käyttäjäsimulaattori).
+- Spec Analyst palauttaa vaatimusten ja kriteerien lisäksi perustason laajuustiedot (luku 9). SPEC-vaiheen portti tarkistetaan koodissa: vaatimustunnisteet ovat yksilöllisiä, ja jokaisella vaatimuksella on vähintään yksi hyväksymisehto. Hylätty tulos yritetään kerran uudelleen virheiden kanssa.
+- Valittu kokoprofiili on Prompt Readerin ehdotus, jos se on enintään yhden askeleen päässä perustasosta. Muuten se siirretään yhden askeleen päähän perustasosta ehdotuksen suuntaan, ja siirto kirjataan tapahtumaksi. Käyttäjä vahvistaa profiilin APPROVE-vaiheessa.
+- Intaken ja SPEC-vaiheen agenttiajojen katto on `intake.maxAgentRuns` (oletus 12).
+- **Käyttäjäsimulaattori (eval ja savuajot):** `answerer` on roolikatalogissa vain eval-käyttöön merkittynä, eikä PM:n työsuunnitelma voi käyttää sitä. Se saa vastaustiedoston (`answers.md`) vain stdinin kautta ja vain kysytyt kysymykset. Tiedostoa ei koskaan kirjoiteta projektiin. Prompti on `prompts/eval/answerer.md` ilman constitutionia.
 
 **Säännöt**
 
@@ -1130,6 +1143,13 @@ Forge tukee kahta projektitilaa: Greenfield Mode toteutetaan v0.1:ssä ja Existi
 - **Tietomallit (luvut 4 ja 9):** `RoleId`, `ArtifactRef`, `FailureKind` ja `TaskGraphFile` määritelty; `sharedPaths` tallennetaan `tasks.json`:iin; `Task` saa kentän `acceptance`; `WorkItem.status` saa tilan `needs_update`, jota luku 9 jo käytti.
 - **Oletusarvot (luvut 3 ja 9):** `build.agentRuns` 20/3/60; `orchestration.maxConcurrency` on valinnainen, ja v0.1 rajaa katon arvoon 1; `orchestration.baseline` -avaimet määritellään M4:ssä.
 - **v0.1:n virstanpylväät (luku 18):** Gate Runner siirtyy M4:stä M7:ään, ja polkurajat, hookit ja diff-tarkistus siirtyvät M5:een tiedosto-oikeuksien kanssa. Ensimmäinen CLI-savuspeksi siirtyy M8:sta M6:een, jotta M6:n ja M7:n oikeat ajot käyttävät sitä. cli-bank-ajo siirtyy M8:aan, ja "menee läpi" tarkoittaa DONE-tilaa Forgen omilla porteilla ilman piilotettua testisarjaa. M3:n DoD:hen lisätään rajaviestien luokitus.
+
+### Tarkennukset v0.1:n M6:n alussa (2026-11-28)
+
+- **Tila (luku 4):** `project.json` tallentaa projektin tilan ja kokoprofiilin valinnan, ja `intake/attachments/` tallentaa promptin liitteet. `questions.json`- ja `criteria.yaml`-skeemat on määritelty.
+- **Spec Intake (luku 7):** Prompt Reader toimii yhdessä sessiossa, ja `spec.md`:tä korjataan enintään 3 kertaa. Engine valvoo kysymysten enimmäismäärän ja numeroi kysymykset, ja vastauksen lähde kirjataan. Spec Analyst palauttaa laajuustiedot, ja SPEC-portti tarkistetaan koodissa. Profiilin valintasääntö on määritelty. Intaken agenttiajojen katto on `intake.maxAgentRuns`. Eval-käyttöinen käyttäjäsimulaattori `answerer` lisätään.
+- **AgentRuntime (luku 2):** `AgentRequest.signal` keskeyttää ajon.
+- **Promptit:** `prompt-reader` 0.1.0 ja uusi `spec-analyst` 0.1.0. Muutoksen peruste on SPECin roolijako (luvut 6 ja 7), ei virheloki.
 
 ### Tarkennukset v0.1:n M5:n alussa (2026-11-28)
 
