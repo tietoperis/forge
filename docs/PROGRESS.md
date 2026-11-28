@@ -69,6 +69,19 @@ Korjaukset:
 
 Tulokset: `evals/smoke/results/m6-wordfreq-intake-2026-11-28-run2/`. Savuajoja on käytetty 2 hyväksytystä kolmesta.
 
+**Savuajo 3 (`prompt-reader` 0.1.2, käyttäjä hyväksyi 2026-11-28).** Korjaus kohdistui savuajon 2 uuteen havaintoon. Kysytään vain se, minkä tyypillinen käyttäjä huomaa; harvinaiset reunatapaukset kirjataan oletuksiksi; liitteen toteuttajalle jättämä valinta on ratkaistu.
+
+| Mittari | Ajo 1 (0.1.0) | Ajo 2 (0.1.1) | Ajo 3 (0.1.2) |
+| --- | --- | --- | --- |
+| Kysymykset | 4, kaikki `detail` | 8, kaikki `scope` | 3, kaikki `scope` |
+| Vastattu `answers.md`:stä / harkinnalla | 4 / 0 | 4 / 4 | 3 / 0 |
+| Oletukset | 31 (noin 11 erillistä) | 11 | 10 |
+| Vaatimukset (must) | 22 (21) | 12 (9) | 14 (8) |
+| Oletuksesta tulleet `must`-vaatimukset | 7 | 1 | 0 |
+| Arvioitu hinta | 0,72 USD | 0,74 USD | 0,47 USD |
+
+Ajon 3 kysymykset (sanan määritelmä, tasatilanteiden järjestys, täytesanat) kattoivat viisi `answers.md`:n seitsemästä kohdasta. Kaksi muuta (tyhjä tiedosto ja `--top 0`) kirjattiin oletuksiksi, ja molemmat vastaavat vastaustiedostoa. Ne näkyvät käyttäjälle spec-vahvistuksessa. Kaikki kolme hyväksyttyä savuajoa on käytetty. Tulokset: `evals/smoke/results/m6-wordfreq-intake-2026-11-28-run3/`.
+
 **Uusi havainto savuajosta 2:** kysymyksiä tuli kaksi kertaa enemmän, ja 4 niistä vastattiin harkinnalla, koska `answers.md` ei kata niitä. Yksi kysymys (Q5, tekstitulosteen asettelu) koski asiaa, jonka `interface.md` jättää toteuttajalle ("layout is up to you"), vaikka prompti kieltää kysymästä liitteen ratkaisemista asioista. Kaksi muuta (Q4 UTF-8 ja Q8 kaareva heittomerkki) koskivat harvinaisia reunatapauksia. Tämä on käyttäjän huomion kustannus (SPEC periaate 9).
 
 **Havainnot savuajosta 1**

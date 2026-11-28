@@ -1,0 +1,46 @@
+constraints:
+  - id: C-1
+    text: "Executable named `wordfreq` in the project root: a `#!/usr/bin/env
+      python3` script or a shell wrapper."
+    source: prompt
+  - id: C-2
+    text: Python 3.11 or newer, standard library only.
+    source: prompt
+  - id: C-3
+    text: Invocation is `wordfreq <file> [--top N] [--format text|json]`, --top
+      default 10, --format default text.
+    source: prompt
+  - id: C-4
+    text: JSON output shape is a single object with `total`, `unique` and `top`
+      (list of {word, count}).
+    source: prompt
+  - id: C-5
+    text: Errors (missing/unreadable file, invalid --top) exit 2 with a one-line
+      stderr message and empty stdout; success exits 0.
+    source: prompt
+  - id: C-6
+    text: "Out of scope: stop-word filtering, stemming, multi-file input, stdin
+      input, UI, persistent state."
+    source: prompt
+dimensions:
+  - dimension: requirements
+    weight: high
+    note: Contract is checked automatically; word rules and ordering must be exact.
+  - dimension: simplicity
+    weight: high
+    note: Single small stdlib script; no extra layers or config.
+  - dimension: maintainability
+    weight: normal
+  - dimension: security
+    weight: low
+    note: Local CLI reading a user-given file; no network or privileges.
+  - dimension: resilience
+    weight: normal
+    note: Clean exit-2 handling for bad files and arguments matters; large files not
+      handled specially.
+  - dimension: ux
+    weight: low
+    note: Text layout is free; only clear one-line error messages matter.
+  - dimension: feasibility
+    weight: low
+    note: Straightforward with Python stdlib.

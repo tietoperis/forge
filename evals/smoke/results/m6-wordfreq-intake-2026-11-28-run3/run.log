@@ -1,0 +1,9 @@
+forge: building image forge:0.1.0 ...
+Forge has 3 question(s) (round 1).
+  Q1 [answers_file]: A word is a run of letters. Apostrophes inside a word belong to it, so "don't" is one word. Digits and other characters separate words, so numbers like "2024" are not words. Letters include non-English ones such as ä, ö and é. The file doesn't mention hyphens. By the rule that other characters separate words, "well-known" would split into "well" and "known". That is my assumption.
+  Q2 [answers_file]: Words with the same count are listed in alphabetical order. I assume the same order decides which words make the cut-off for --top N. If N is larger than the number of different words, show all of them.
+  Q3 [answers_file]: Count them. There is no stop-word filtering and no stemming. Every word counts as it is, only lower-cased.
+spec.md confirmed automatically (--yes).
+SPEC done: 14 requirements (8 must). Profile S (baseline S). Next: /plan (v0.1 M7).
+Intake and SPEC are done (profile S). Planning (/plan) arrives in v0.1 M7.
+exit=0

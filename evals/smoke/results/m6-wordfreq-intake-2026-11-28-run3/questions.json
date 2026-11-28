@@ -1,0 +1,72 @@
+{
+  "rounds": [
+    {
+      "round": 1,
+      "questions": [
+        {
+          "id": "Q1",
+          "category": "gap",
+          "impact": "scope",
+          "question": "What counts as a word? In particular: are contractions like \"don't\" and hyphenated words like \"well-known\" one word or split apart, and do numbers like \"2024\" count as words?",
+          "suggestedAnswer": "A word is a run of Unicode letters and digits, with apostrophes and hyphens allowed between letters (so \"don't\" and \"well-known\" are one word each). Numbers count as words. All other punctuation separates words and is not part of the word.",
+          "rationale": "Almost every real text has contractions, hyphens and punctuation, so this choice changes the counts the user sees on every run."
+        },
+        {
+          "id": "Q2",
+          "category": "gap",
+          "impact": "scope",
+          "question": "When several words have the same count, in what order should they appear, including at the cut-off for --top N?",
+          "suggestedAnswer": "Sort by count from highest to lowest, then alphabetically. At the cut-off, take exactly N entries in that order, even if more words share the last count.",
+          "rationale": "Ties are common in small files, and without a fixed rule the output, and which words make the top N, could change from run to run."
+        },
+        {
+          "id": "Q3",
+          "category": "gap",
+          "impact": "scope",
+          "question": "Should very common filler words such as \"the\", \"a\" and \"and\" be counted, or filtered out as stopwords?",
+          "suggestedAnswer": "Count every word and do no stopword filtering. The JSON example in the contract lists \"the\" as a top word.",
+          "rationale": "Filtering stopwords would completely change which words reach the top of the list for any English text."
+        }
+      ],
+      "answers": [
+        {
+          "questionId": "Q1",
+          "answer": "A word is a run of letters. Apostrophes inside a word belong to it, so \"don't\" is one word. Digits and other characters separate words, so numbers like \"2024\" are not words. Letters include non-English ones such as ä, ö and é. The file doesn't mention hyphens. By the rule that other characters separate words, \"well-known\" would split into \"well\" and \"known\". That is my assumption.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q2",
+          "answer": "Words with the same count are listed in alphabetical order. I assume the same order decides which words make the cut-off for --top N. If N is larger than the number of different words, show all of them.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q3",
+          "answer": "Count them. There is no stop-word filtering and no stemming. Every word counts as it is, only lower-cased.",
+          "source": "answers_file"
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    "An empty file, or a file with no words, succeeds with exit status 0: the JSON output is {\"total\": 0, \"unique\": 0, \"top\": []} and the text output shows no word lines.",
+    "A file that is not valid UTF-8 is treated as unreadable: exit status 2 with a one-line message on standard error.",
+    "--top N must be an integer of 1 or more. 0, negative numbers and non-integers are invalid and exit with status 2.",
+    "Lower-casing uses Python's str.lower(). Typographic apostrophes (’) are treated the same as ASCII apostrophes (').",
+    "Text output shows one word per line in the form \"<count> <word>\".",
+    "An invalid --format value, or a missing or extra argument, also exits with status 2 and a one-line message on standard error.",
+    "The whole file is read into memory. Very large files are not specially handled.",
+    "\"Letter\" means any Unicode letter (Python str.isalpha()), so letters from other scripts count too.",
+    "Alphabetical order for ties is plain Unicode code-point order of the lower-cased words (Python's default string sort), not language-specific sorting. For example, \"é\" sorts after \"z\".",
+    "An apostrophe is only part of a word when it has a letter on both sides. Apostrophes at the start or end of a word, or next to a digit, separate words (for example 'quoted' becomes quoted)."
+  ],
+  "deferredQuestions": [],
+  "proposedProfile": {
+    "size": "S",
+    "rationale": "It is a single command-line script using only the standard library, with no UI, no network interface and no persistent state."
+  },
+  "sessionId": "e100350d-a3b8-410c-8d05-742c76baba02",
+  "followupsDone": true,
+  "specWritten": true,
+  "specConfirmed": true,
+  "revisions": 0
+}
