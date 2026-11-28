@@ -1,0 +1,46 @@
+constraints:
+  - id: C-1
+    text: Executable named `wordfreq` in the project root, either a `#!/usr/bin/env
+      python3` script or a shell wrapper.
+    source: prompt
+  - id: C-2
+    text: Python 3.11 or newer, standard library only.
+    source: prompt
+  - id: C-3
+    text: Invocation fixed as `wordfreq <file> [--top N] [--format text|json]`;
+      `--top` default 10, `--format` default `text`; no other options.
+    source: prompt
+  - id: C-4
+    text: JSON output is a single object `{total, unique, top:[{word, count}]}` on
+      stdout, `top` most frequent first, words lower case.
+    source: prompt
+  - id: C-5
+    text: Errors exit 2 with a one-line stderr message and empty stdout; success
+      exits 0.
+    source: prompt
+  - id: C-6
+    text: "Out of scope: stop-word filtering, stemming, stdin input, multiple files,
+      any configuration beyond `--top` and `--format`."
+    source: answer
+dimensions:
+  - dimension: requirements
+    weight: high
+    note: Exact tokenization, ordering and exit-code rules are checked automatically
+      against the contract.
+  - dimension: simplicity
+    weight: high
+    note: "Size S: a single stdlib script; no extra layers or options."
+  - dimension: maintainability
+    weight: normal
+  - dimension: security
+    weight: low
+    note: Local CLI reading one user-supplied file; no network, no privileges.
+  - dimension: resilience
+    weight: normal
+    note: Bad input must give clean exit-2 one-line errors, never tracebacks.
+  - dimension: ux
+    weight: low
+    note: Text layout is free beyond aligned two columns; JSON is for scripts.
+  - dimension: feasibility
+    weight: low
+    note: Straightforward with Python stdlib (argparse, json, regex/str.isalpha).

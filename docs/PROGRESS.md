@@ -3,9 +3,56 @@
 ## Tila
 
 - **Versio:** v0.1 (ydin)
-- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1–M4 (2026-11-27) ja M5 (2026-11-28).
-- **Seuraavaksi:** v0.1 M6: rivipohjainen CLI, INTAKE kokoprofiilin ehdotuksineen ja SPEC (Prompt Reader, Spec Analyst) sekä ensimmäinen CLI-savuspeksi (SPEC luku 18).
-- **Suunnitelma:** SPEC v1.2 (2026-11-27) ja jokaisen virstanpylvään M1–M5 alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa" … "M5:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1–M4 (2026-11-27) sekä M5 ja M6 (2026-11-28).
+- **Seuraavaksi:** v0.1 M7: kevyt suunnitelma, APPROVE-yhteenveto, hyväksymistestit, peräkkäinen build, Gate Runner ja portit, loppureview ja loppuraportti (SPEC luku 18).
+- **Suunnitelma:** SPEC v1.2 (2026-11-27) ja jokaisen virstanpylvään M1–M6 alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa" … "M6:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+
+## v0.1 M6: rivipohjainen CLI, INTAKE ja SPEC (valmis 2026-11-28)
+
+| DoD | Tila | Näyttö |
+| --- | --- | --- |
+| Oikea ajo savuspeksillä tuottaa `questions.json`-, `spec.md`- ja `requirements.yaml`-tiedostot | täyttyi | Savuajo 1/3 kontissa (`forge intake prompt.md --attach interface.md --answers-stdin --yes < answers.md`, speksi `evals/smoke/wordfreq`). Kulku: 4 kysymystä, joihin vastattiin `answers.md`:stä, yksi jatkokysymystarkistus (ei uusia kysymyksiä), `spec.md`, automaattinen vahvistus, Spec Analyst ja SPEC-portti läpi. Syntyivät `questions.json`, `spec.md`, `requirements.yaml` (22 vaatimusta), `criteria.yaml` ja `project.json` (tila PLAN, profiili S, perustaso S). Tulokset ja metatiedot: `evals/smoke/results/m6-wordfreq-intake-2026-11-28/` |
+| Rivipohjainen CLI | täyttyi | `forge`: komennot `/intake`, `/resume`, `/status`, `/budget`, `/help` ja `/quit`, Ctrl-C keskeyttää ajon. Ei-interaktiivinen `forge intake|resume --answers-stdin --yes`, sekä `forge status|budget|doctor`. `apps/cli/test/cli.test.ts`: interaktiivinen istunto skriptatulla syötteellä (kirjoitettu vastaus, ehdotuksen hyväksyntä, spec-vahvistus, `/status`, `/budget`, vapaa teksti) |
+| INTAKE kokoprofiilin ehdotuksineen ja SPEC | täyttyi | `tests/scenarios/intake.test.ts` (`ScriptedRuntime`, oikea `StateStore` ja git), skenaariot: (1) koko kulku, jossa Prompt Readerilla on yksi sessio ja Spec Analyst aloittaa uuden, kysymykset numeroidaan kierrosten yli vaikutusjärjestyksessä, vastausten lähteet ja huomiobudjetti kirjataan, profiili valitaan; (2) 7 kysymyksen raja, jossa ylimääräiset muuttuvat oletuksiksi; (3) enintään 3 kierrosta; (4) spec-korjaus ja raja 3 korjausta; (5) SPEC-portti yritetään kerran uudelleen ja pysähtyy sitten; (6) `intake.maxAgentRuns`; (7) rajavirhe ja `/resume` samasta kohdasta samalla sessiolla; (8) Ctrl-C johtaa tilaan STOPPED; (9) `/intake` APPROVEn jälkeen hylätään; (10) profiili siirretään yhden askeleen päähän perustasosta; (11) lukevan roolin kirjoitus perutaan. `intake-units.test.ts`: `limitQuestions`, `specGateErrors`, `chooseProfile` |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` | läpi | `pnpm test`: 26 testitiedostoa, 582 testiä, tyyppivirheitä 0; typecheck ja lint päättyvät koodiin 0 |
+
+**Savuajot:** hyväksytty enintään 3, käytetty 1. Agenttiajot: Prompt Reader 3 (Opus 5.5), käyttäjäsimulaattori 1 (Sonnet 5.5) ja Spec Analyst 1 (Opus 5.5). Arvioitu hinta on noin 0,72 USD; tilauksella summa kuluttaa käyttörajoja eikä sitä laskuteta. Promptiversiot: `constitution@0.0.1`, `prompt-reader@0.1.0`, `spec-analyst@0.1.0` ja `answerer@0.1.0`.
+
+**Tiedostot**
+
+- `packages/shared/src/schemas/project.ts`: `ProjectState` siirrettiin enginestä, `ProjectFile`.
+- `packages/shared/src/schemas/intake.ts`: `questions.json`, `criteria.yaml` ja intake-roolien tulosskeemat.
+- `answerer` lisättiin roolikatalogiin vain eval-käyttöön, ja konfiguraatioon tuli `intake.maxAgentRuns`.
+- `packages/state`: dokumentit `project`, `questions` ja `criteria` sekä liitteet.
+- `packages/engine/src/intake.ts`: `startIntake`, `continueIntake`, `limitQuestions` ja `specGateErrors`. `baseline.ts` sai funktion `chooseProfile`.
+- `packages/runtime`: `AgentRequest.signal`, `loadEvalPrompt`.
+- `apps/cli/src/`: `repl.ts`, `lines.ts`, `io.ts` (terminaali ja käyttäjäsimulaattori), `commands.ts`, `reports.ts`, `context.ts`.
+- `prompts/roles/prompt-reader.md` 0.1.0, `prompts/roles/spec-analyst.md` 0.1.0 (uusi) ja `prompts/eval/answerer.md` 0.1.0.
+- `evals/smoke/wordfreq/`: `prompt.md`, `interface.md`, `answers.md` ja `check.sh`. `check.sh` todennettiin referenssitoteutusta vasten (9/9).
+
+**Päätökset (käyttäjä hyväksyi 2026-11-28, SPEC luvut 2, 4, 7 ja 20)**
+
+- **`project.json`** tallentaa projektin tilan ja profiilin valinnan. Tämä ratkaisee M4:n avoimen asian.
+- **Intaken toteutus:**
+  - Prompt Readerilla on yksi sessio.
+  - Engine valvoo kysymysten enimmäismäärän ja numeroi kysymykset.
+  - Jatkokysymyksiä on enintään 3 kierrosta ja `spec.md`:n korjauksia enintään 3.
+  - SPEC-portti tarkistetaan koodissa, ja hylätty tulos yritetään kerran uudelleen.
+  - Valittu profiili on enintään yhden askeleen päässä perustasosta.
+- **Käyttäjäsimulaattori `answerer` on eval-käytössä**, ja vastaustiedosto välitetään vain stdinin kautta.
+- **Promptimuutosten peruste on SPECin roolijako**, ei virheloki (poikkeus hyväksytty, `prompts/CHANGELOG.md` 0.1.0).
+- **CLI lukee syötteen jonoon** (`LineReader`). Syy: `readline/promises`-kirjaston `question()` hukkasi rivit, jotka tulivat, kun mitään kysymystä ei ollut auki, ja sulki syötteen liian aikaisin. Tämä löytyi CLI-testistä, ja se olisi rikkonut myös putkitetun syötteen.
+
+**Havainnot savuajosta (ei vielä promptimuutoksia)**
+
+- **Yliyksityiskohtaisuus:** pieneen speksiin (tavoite 3–6 vaatimusta) tuli 22 vaatimusta, joista 21 must, ja 31 oletusta. Tämä voi kasvattaa M7:n buildin ja testien kokoa. Ratkaistaan M7:n savuajojen perusteella, jos se näkyy kustannuksena tai testien määränä.
+- **Vaikutusluokat:** kaikki 4 kysymystä luokiteltiin `detail`-tasolle, vaikka ne ratkaisevat, mikä syöte hyväksytään ja mitä käyttäjä näkee. Kysymykset tulivat silti esitetyiksi, koska rajaa (7) ei ylitetty.
+- **Huomiobudjetin "kysymykset"** sisältävät myös spec-vahvistuksen (2 pysähdystä, 5 kysymystä). Simulaattoriajossa aktiivinen aika on 0.
+
+**Avoimet asiat M6:n jälkeen**
+
+- **`/stop` ja `/pause` komentoina:** v0.1:ssä ajo pysäytetään Ctrl-C:llä, koska rivipohjainen CLI ei lue komentoja agenttiajon aikana. Taustalla ajettava Engine tulee v0.6:ssa.
+- **APPROVE-vaiheen profiilin vahvistus** ja `/plan` tulevat M7:ssä.
 
 ## v0.1 M5: eristys ja polkurajat (valmis 2026-11-28)
 

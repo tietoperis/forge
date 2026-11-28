@@ -3,8 +3,11 @@ import { dirname, join, relative } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 import {
+  CriteriaSchema,
   DeviationSchema,
   FindingSchema,
+  IntakeFileSchema,
+  ProjectFileSchema,
   RequirementSchema,
   SessionsFileSchema,
   TaskGraphFileSchema,
@@ -25,6 +28,9 @@ const DOCS = {
   deviations: { path: (p: ForgePaths) => p.deviations, format: "json", schema: z.array(DeviationSchema) },
   requirements: { path: (p: ForgePaths) => p.requirements, format: "yaml", schema: z.array(RequirementSchema) },
   sessions: { path: (p: ForgePaths) => p.sessions, format: "json", schema: SessionsFileSchema },
+  project: { path: (p: ForgePaths) => p.project, format: "json", schema: ProjectFileSchema },
+  questions: { path: (p: ForgePaths) => p.questions, format: "json", schema: IntakeFileSchema },
+  criteria: { path: (p: ForgePaths) => p.criteria, format: "yaml", schema: CriteriaSchema },
 } as const;
 
 export type DocName = keyof typeof DOCS;
@@ -43,7 +49,9 @@ export type TextName = keyof typeof TEXTS;
 export type StateWrite =
   | { [K in DocName]: { doc: K; value: StateDocs[K] } }[DocName]
   | { text: TextName; content: string }
-  | { adr: number; content: string };
+  | { adr: number; content: string }
+  /** A prompt attachment in .forge/intake/attachments/. */
+  | { attachment: string; content: string };
 
 const GITIGNORE = "log/\n";
 
@@ -118,6 +126,20 @@ export class StateStore {
     return readIfExists(TEXTS[name](this.paths));
   }
 
+  async readAttachment(name: string): Promise<string | undefined> {
+    return readIfExists(this.paths.attachment(name));
+  }
+
+  /** Attachment file names, sorted. */
+  async listAttachments(): Promise<string[]> {
+    try {
+      return (await readdir(this.paths.attachmentsDir)).sort();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+  }
+
   async readAdr(n: number): Promise<string | undefined> {
     return readIfExists(this.paths.adr(n));
   }
@@ -148,6 +170,7 @@ export class StateStore {
       return { path, data };
     }
     if ("text" in write) return { path: TEXTS[write.text](this.paths), data: write.content };
+    if ("attachment" in write) return { path: this.paths.attachment(write.attachment), data: write.content };
     return { path: this.paths.adr(write.adr), data: write.content };
   }
 

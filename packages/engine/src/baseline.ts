@@ -100,3 +100,19 @@ export function baselinePlan(profile: Profile, tasks: readonly Task[], ctx: Base
   };
   return withSerializingDeps(plan, tasks, ctx.sharedPaths);
 }
+
+const ORDER: readonly Profile[] = ["S", "M", "L"];
+
+/**
+ * The chosen profile (SPEC ch. 7): the proposal when it is at most one step from the baseline,
+ * otherwise one step from the baseline towards the proposal.
+ */
+export function chooseProfile(proposed: Profile, baseline: Profile): { profile: Profile; reason: string } {
+  const p = ORDER.indexOf(proposed);
+  const b = ORDER.indexOf(baseline);
+  if (Math.abs(p - b) <= 1) {
+    return { profile: proposed, reason: proposed === baseline ? "proposal equals the baseline" : `proposal ${proposed} is one step from the baseline ${baseline}` };
+  }
+  const moved = ORDER[b + Math.sign(p - b)]!;
+  return { profile: moved, reason: `proposal ${proposed} is more than one step from the baseline ${baseline}; moved to ${moved}` };
+}

@@ -1,0 +1,1 @@
+I want a small command-line tool that tells me which words are most common in a text file. I give it a file and it prints the top words with how many times each one appears. By default show the top 10, but let me ask for more or fewer. I also want a JSON output so I can use it in scripts. Words should be counted without caring about upper or lower case.

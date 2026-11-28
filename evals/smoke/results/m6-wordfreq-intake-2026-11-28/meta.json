@@ -1,0 +1,75 @@
+{
+  "smoke": "m6-wordfreq-intake",
+  "spec": "evals/smoke/wordfreq",
+  "ts": "2026-11-28T11:27:30.940Z",
+  "passed": true,
+  "checks": {
+    "questionsJson": true,
+    "specMd": true,
+    "requirementsYaml": true,
+    "criteriaYaml": true,
+    "phaseAfter": "PLAN",
+    "gate": "passed"
+  },
+  "forge": {
+    "version": "0.1.0",
+    "milestone": "M6"
+  },
+  "agentSdk": "0.3.332",
+  "claudeCode": "2.1.332",
+  "authMode": "subscription",
+  "command": "forge intake prompt.md --attach interface.md --answers-stdin --yes < answers.md (in the container)",
+  "promptVersions": [
+    "constitution@0.0.1+prompt-reader@0.1.0",
+    "answerer@0.1.0",
+    "constitution@0.0.1+spec-analyst@0.1.0"
+  ],
+  "models": [
+    "prompt-reader: claude-opus-5-5",
+    "answerer: claude-sonnet-5-5",
+    "spec-analyst: claude-opus-5-5"
+  ],
+  "mechanisms": "defaults (all on)",
+  "agentRuns": [
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.0728242,
+      "durationMs": 14441
+    },
+    {
+      "role": "answerer",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.010688,
+      "durationMs": 2795
+    },
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.1559242,
+      "durationMs": 12435
+    },
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.2766082,
+      "durationMs": 18417
+    },
+    {
+      "role": "spec-analyst",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.20825849999999999,
+      "durationMs": 54295
+    }
+  ],
+  "estimatedCostUsd": 0.7243031000000001,
+  "observations": [
+    "22 requirements (21 must) and 31 assumptions for a spec meant to have 3-6 requirements",
+    "all 4 questions were labelled impact detail although they decide accepted input and visible output"
+  ]
+}

@@ -7,6 +7,14 @@ function positiveInt(value: number, what: string): number {
   return value;
 }
 
+const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+/** Validates a plain file name (no directories) so it cannot escape its directory. */
+export function assertFileName(name: string): string {
+  if (!FILE_NAME.test(name) || name.includes("..")) throw new RangeError(`invalid file name: ${JSON.stringify(name)}`);
+  return name;
+}
+
 /** Validates a run id so it cannot escape .forge/log/runs/. */
 export function assertRunId(runId: string): string {
   if (!RUN_ID.test(runId) || runId.includes("..")) throw new RangeError(`invalid run id: ${JSON.stringify(runId)}`);
@@ -24,6 +32,9 @@ export function forgePaths(projectDir: string) {
     snapshot: join(root, "snapshot.md"),
     intakeDir: join(root, "intake"),
     prompt: join(root, "intake", "prompt.md"),
+    attachmentsDir: join(root, "intake", "attachments"),
+    attachment: (name: string) => join(root, "intake", "attachments", assertFileName(name)),
+    project: join(root, "project.json"),
     questions: join(root, "intake", "questions.json"),
     spec: join(root, "spec.md"),
     requirements: join(root, "requirements.yaml"),

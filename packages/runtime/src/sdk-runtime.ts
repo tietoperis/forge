@@ -208,6 +208,9 @@ export class SdkRuntime implements AgentRuntime {
   private readonly backend: AgentBackend = {
     attempt: async (request: AgentRequest<unknown>, input: AttemptInput): Promise<AttemptResult> => {
       const abortController = new AbortController();
+      const onAbort = () => abortController.abort();
+      if (request.signal?.aborted === true) abortController.abort();
+      request.signal?.addEventListener("abort", onAbort, { once: true });
       const signals: FailureSignals = { texts: [] };
       let sessionId: string | undefined = input.session === "new" ? undefined : input.session.resume;
       let lastTurn: TurnUsage | undefined;
@@ -230,6 +233,11 @@ export class SdkRuntime implements AgentRuntime {
         }
       } catch (error) {
         thrown = error;
+      } finally {
+        request.signal?.removeEventListener("abort", onAbort);
+      }
+      if (thrown !== undefined) {
+        const error = thrown;
         signals.texts = [...signals.texts, errorText(error)];
         await this.recorder.transcript(input.runId, { type: "forge.error", message: errorText(error) });
       }

@@ -1,17 +1,7 @@
-import type { MechanismFlags, Profile, WorkPlan } from "@forge/shared";
-import { PROFILES } from "@forge/shared";
+import type { MechanismFlags, Phase, Profile, ProjectState, SpecialState, WorkPlan } from "@forge/shared";
+import { PROFILES, SPECIAL_STATES } from "@forge/shared";
 
-/** Main-path phases of SPEC ch. 5. */
-export const PHASES = ["INTAKE", "SPEC", "PLAN", "APPROVE", "SKELETON", "BUILD", "VERIFY", "REVIEW", "IMPROVE", "DONE"] as const;
-export type Phase = (typeof PHASES)[number];
-
-/** Special states reachable from any phase (SPEC ch. 5). */
-export const SPECIAL_STATES = ["PAUSED", "PAUSED_LIMIT", "AWAITING_USER", "STOPPED"] as const;
-export type SpecialState = (typeof SPECIAL_STATES)[number];
-
-export type ProjectState =
-  | { phase: Phase }
-  | { phase: SpecialState; resumeTo: Phase };
+export type { Phase, ProjectState, SpecialState };
 
 export type TransitionEvent =
   | { type: "intake.confirmed" }

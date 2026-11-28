@@ -8,3 +8,4 @@ export * from "./policy/policy.ts";
 export * from "./git.ts";
 export * from "./permissions.ts";
 export * from "./isolation.ts";
+export * from "./intake.ts";

@@ -17,6 +17,7 @@ const DEFAULT_MAX_TURNS: Partial<Record<RoleId, number>> = {
   "test-author": 60,
   implementer: 120,
   reviewer: 50,
+  answerer: 5,
 };
 const maxTurnsShape = Object.fromEntries(
   ROLE_IDS.map((role) => [role, positiveInt.default(DEFAULT_MAX_TURNS[role] ?? 30)]),
@@ -60,6 +61,8 @@ export const ForgeConfigSchema = z.strictObject({
         .prefault({}),
     })
     .prefault({}),
+  /** INTAKE and SPEC agent runs (SPEC ch. 3 and 7). */
+  intake: z.strictObject({ maxAgentRuns: positiveInt.default(12) }).prefault({}),
   plan: z.strictObject({ maxAgentRuns: positiveInt.default(15) }).prefault({}),
   plan_hard: z.strictObject({ maxAgentRuns: positiveInt.default(40) }).prefault({}),
   build: z

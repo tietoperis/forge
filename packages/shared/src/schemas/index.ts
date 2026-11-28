@@ -8,3 +8,5 @@ export * from "./workplan.ts";
 export * from "./agent.ts";
 export * from "./baseline.ts";
 export * from "./sessions.ts";
+export * from "./project.ts";
+export * from "./intake.ts";

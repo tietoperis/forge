@@ -1,4 +1,4 @@
-import type { WorkItem } from "@forge/shared";
+import type { RoleId } from "@forge/shared";
 import type { StateStore } from "@forge/state";
 import type { AgentRequest } from "@forge/runtime";
 import { changedPaths, checkpoint, ensureRepo, restore } from "./git.ts";
@@ -8,9 +8,12 @@ import { limitsFor, toolViolation, writeViolation } from "./policy/policy.ts";
 /** Result of the checks around one agent run; `fatal` stops the run for the user. */
 export type IsolationCheck = { ok: true } | { ok: false; failure: string; detail: string; fatal?: true };
 
+/** What the checks need of an agent run: a work item, or an intake run. */
+export type IsolatedRun = { id: string; role?: RoleId | undefined; writablePaths: readonly string[] };
+
 export interface Isolation {
-  beforeAttempt(item: WorkItem): Promise<void>;
-  afterAttempt(item: WorkItem): Promise<IsolationCheck>;
+  beforeAttempt(item: IsolatedRun): Promise<void>;
+  afterAttempt(item: IsolatedRun): Promise<IsolationCheck>;
 }
 
 export type IsolationOptions = {

@@ -20,6 +20,7 @@ models: # opus | sonnet | haiku; exact model ids are in packages/shared/src/role
   reviewer: opus
   ui-reviewer: opus
   explorer: haiku
+  answerer: sonnet # eval-only user simulator
 
 agents:
   maxTurns: # per-role turn limit of one agent run
@@ -37,6 +38,7 @@ agents:
     reviewer: 50
     ui-reviewer: 30
     explorer: 30
+    answerer: 5
 
 mechanisms: # every mechanism can be switched off for ablation (SPEC ch. 14)
   critic: true # critique of the light plan
@@ -57,6 +59,9 @@ orchestration:
     components:
       M: 2
       L: 6
+
+intake: # INTAKE and SPEC
+  maxAgentRuns: 12
 
 plan:
   maxAgentRuns: 15

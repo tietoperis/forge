@@ -230,6 +230,9 @@ importers:
       '@forge/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@forge/state':
+        specifier: workspace:*
+        version: link:../../packages/state
 
   packages/engine:
     dependencies:

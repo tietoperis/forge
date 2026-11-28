@@ -1,0 +1,22 @@
+{
+  "state": {
+    "phase": "PLAN"
+  },
+  "mode": "greenfield",
+  "forgeVersion": "0.1.0",
+  "createdAt": "2026-11-28T11:25:43.861Z",
+  "profile": {
+    "proposed": {
+      "size": "S",
+      "rationale": "A single command-line script with a few files, no UI, no network interface and no persistent state."
+    },
+    "baseline": {
+      "profile": "S",
+      "reasons": [
+        "one component without UI, network API or persistent state"
+      ]
+    },
+    "chosen": "S",
+    "chosenReason": "proposal equals the baseline"
+  }
+}

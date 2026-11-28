@@ -69,6 +69,9 @@ export class ScriptedRuntime implements AgentRuntime {
 
   private readonly backend: AgentBackend = {
     attempt: async (request: AgentRequest<unknown>, input: AttemptInput): Promise<AttemptResult> => {
+      if (request.signal?.aborted === true) {
+        return { ok: false, failure: "aborted", detail: "the run was aborted", usage: emptyUsage() };
+      }
       const step = this.steps.shift();
       const what = `${request.role}${request.taskId === undefined ? "" : ` ${request.taskId}`} (attempt ${input.attempt})`;
       if (step === undefined) throw new ScriptMismatchError(`unexpected agent run: ${what}`);

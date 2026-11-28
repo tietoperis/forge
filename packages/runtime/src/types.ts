@@ -29,6 +29,8 @@ export type AgentRequest<T = unknown> = {
   /** The result is always validated against this schema. */
   outputSchema: z.ZodType<T>;
   limits: { maxTurns: number; maxTokens?: number };
+  /** Aborts the run (Ctrl-C, /stop); the result is an `aborted` failure. */
+  signal?: AbortSignal;
 };
 
 export type AgentSuccess<T> = {

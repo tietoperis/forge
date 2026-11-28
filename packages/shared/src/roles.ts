@@ -5,6 +5,8 @@ export type RoleInfo = {
   defaultModel: ModelAlias;
   /** Checking roles always start with an empty context (SPEC ch. 1, principle 7). */
   freshContext: boolean;
+  /** Eval and smoke runs only; a work plan may never use it (SPEC ch. 7). */
+  evalOnly?: true;
 };
 
 /** The role catalog. New roles are added here and as a prompt file, never at run time. */
@@ -23,6 +25,7 @@ export const ROLES: Readonly<Record<RoleId, RoleInfo>> = {
   reviewer: { defaultModel: "opus", freshContext: true },
   "ui-reviewer": { defaultModel: "opus", freshContext: true },
   explorer: { defaultModel: "haiku", freshContext: false },
+  answerer: { defaultModel: "sonnet", freshContext: false, evalOnly: true },
 };
 
 /** Exact model ids in one place, so a model upgrade is a one-line change (SPEC ch. 6). */

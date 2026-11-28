@@ -11,7 +11,7 @@ Forge on henkilökohtainen, autonominen ohjelmistokehityksen harness, joka raken
 ## Nykyinen virstanpylväs
 
 Versio: v0.1 (ydin)
-Virstanpylväs: M6 (ks. SPEC luku 18, taulukko "v0.1:n virstanpylväät"). M1–M4 valmistuivat 2026-11-27 ja M5 2026-11-28. v0.0 päätettiin 2026-11-27.
+Virstanpylväs: M7 (ks. SPEC luku 18, taulukko "v0.1:n virstanpylväät"). M1–M4 valmistuivat 2026-11-27, M5 ja M6 2026-11-28. v0.0 päätettiin 2026-11-27.
 
 Toteuta vain nykyinen virstanpylväs. Älä rakenna myöhempien virstanpylväiden ominaisuuksia "valmiiksi". Rajapinnat saavat kuitenkin varautua niihin siten kuin määrittely kuvaa.
 
@@ -100,6 +100,8 @@ v0.1:stä alkaen:
 - `pnpm test`
 - `pnpm typecheck`
 - `pnpm lint`
+- `bin/forge`: interaktiivinen CLI projektikansiossa (`/intake`, `/resume`, `/status`, `/budget`)
+- `bin/forge intake prompt.md --attach interface.md --answers-stdin --yes < answers.md`: savu- ja eval-ajon intake käyttäjäsimulaattorilla (ks. `evals/smoke/README.md`)
 - `bin/forge doctor [--json]`: käynnistää kansiokohtaisen Forge-kontin ja tarkistaa ympäristön (`FORGE_REBUILD=1` rakentaa kuvan, `FORGE_RECREATE=1` luo kontin uudelleen)
 - `docker exec <kontti> node /opt/forge/packages/engine/smoke/permissions-check.ts <hakemisto>`: tiedosto-oikeuksien tarkistus agenttikäyttäjällä kontissa
 - `node packages/runtime/smoke/session.ts`: M3:n komponenttisavu (2 oikeaa Haiku-kutsua, tilauksen token `CLAUDE_CODE_OAUTH_TOKEN`-muuttujasta tai `~/.forge/oauth_token`-tiedostosta)

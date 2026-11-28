@@ -1,0 +1,105 @@
+{
+  "rounds": [
+    {
+      "round": 1,
+      "questions": [
+        {
+          "id": "Q1",
+          "category": "gap",
+          "impact": "detail",
+          "question": "What counts as a word? For example: is \"don't\" one word or two, is \"well-known\" one word or two, do numbers like \"2024\" count, and do accented letters (é, ü) count as letters?",
+          "suggestedAnswer": "A word is a run of Unicode letters and digits. An apostrophe or hyphen between two letters stays part of the word, so \"don't\" and \"well-known\" are each one word. Numbers count as words. All other characters (punctuation, whitespace, symbols) separate words.",
+          "rationale": "This decides `total`, `unique` and every count, and the prompt says nothing about it."
+        },
+        {
+          "id": "Q2",
+          "category": "gap",
+          "impact": "detail",
+          "question": "When several words have the same count, in what order should they appear, and which ones make the cut at the Nth place?",
+          "suggestedAnswer": "Sort by count from high to low, then alphabetically. Exactly N entries are shown, so words tied at the cut-off are dropped in alphabetical order.",
+          "rationale": "Without a fixed tie-break, the output and the JSON can change from one run to the next, which breaks scripts."
+        },
+        {
+          "id": "Q3",
+          "category": "gap",
+          "impact": "detail",
+          "question": "Should very common words like \"the\", \"a\" and \"and\" be counted, or filtered out?",
+          "suggestedAnswer": "Count every word. No stop-word filtering and no option for it.",
+          "rationale": "Stop-word filtering would change which words come out on top, and the prompt does not ask for it."
+        },
+        {
+          "id": "Q4",
+          "category": "gap",
+          "impact": "detail",
+          "question": "What should happen for an empty file, or a file with no words in it, and for a file that is not valid UTF-8?",
+          "suggestedAnswer": "An empty or word-free file succeeds with exit 0, `total` 0, `unique` 0 and an empty `top` list; text output says no words were found. A file that is not valid UTF-8 counts as unreadable: exit 2 with a one-line error.",
+          "rationale": "The contract covers missing and unreadable files, but not these edge cases, and each one decides whether an input is accepted or rejected."
+        }
+      ],
+      "answers": [
+        {
+          "questionId": "Q1",
+          "answer": "A word is a run of letters. Apostrophes inside a word belong to it, so \"don't\" is one word. Digits and other characters separate words, so \"2024\" is not a word. That means \"well-known\" is two words, because the hyphen separates them. Non-English letters such as ä, ö and é count as letters.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q2",
+          "answer": "Words with the same count are listed alphabetically. If N is larger than the number of different words, show all of them.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q3",
+          "answer": "Don't filter anything. There is no stop-word filtering and no stemming. Every word counts as it is, only lower-cased.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q4",
+          "answer": "An empty file, or one with no words, is not an error. Show total 0, unique 0 and an empty top list. The file doesn't say what to do for invalid UTF-8. Use your best judgement and state the assumption.",
+          "source": "answers_file"
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    "Interface contract is binding: invocation `wordfreq <file> [--top N] [--format text|json]`, Python 3.11+, standard library only, executable `wordfreq` in project root.",
+    "Text output layout: one line per word, `word count` aligned in two columns, most frequent first; no header beyond that.",
+    "Invalid `--top` means non-integer, zero or negative; it exits 2 like other errors. A `--top` larger than the number of unique words just shows all words.",
+    "An unknown `--format` value, a missing file argument or unknown options also exit with status 2 and a one-line message on stderr (argparse-style usage errors).",
+    "Case-folding uses Python's lower(); words in output are lower case.",
+    "The whole file is read into memory; very large files beyond available memory are out of scope.",
+    "Only a single file per run; no reading from stdin.",
+    "Word definition (from Q1): a word is a run of Unicode letters, including non-English letters such as ä, ö, é. Everything else separates words, including digits, hyphens, punctuation and whitespace. So \"abc123def\" is two words, \"abc\" and \"def\".",
+    "An apostrophe belongs to a word only when it has a letter on both sides (\"don't\" is one word). A leading or trailing apostrophe, as in 'hello' or dogs', separates words and is not part of the word.",
+    "The typographic apostrophe ’ (U+2019) is treated like the ASCII apostrophe ' and changed to ' in the output, so \"don’t\" and \"don't\" count as the same word.",
+    "Lower-casing uses Python's str.lower(); output words are lower case. Counting is otherwise exact: no stemming and no stop-word filtering (Q3).",
+    "Ordering (from Q2): count from high to low, then alphabetical by the lower-cased word using Python's default string order. Exactly min(N, unique) entries are shown, so words tied at the cut-off are dropped in alphabetical order.",
+    "Empty or word-free file (from Q4): exit 0 with total 0, unique 0 and an empty top list. Text output prints a single line saying no words were found.",
+    "Invalid UTF-8 (best judgement, Q4): treated as an unreadable file, so exit 2 with a one-line message on stderr and nothing on stdout. A leading UTF-8 BOM is ignored.",
+    "Invalid `--top` means non-integer, zero or negative and exits 2. A `--top` larger than the number of unique words shows all words.",
+    "An unknown `--format` value, a missing file argument or unknown options also exit 2 with a one-line message on stderr.",
+    "Text output layout: one line per word with the word and its count in two aligned columns, most frequent first.",
+    "The whole file is read into memory; files larger than available memory are out of scope. One file per run; no reading from stdin.",
+    "The interface contract is binding: invocation `wordfreq <file> [--top N] [--format text|json]`, Python 3.11+, standard library only, an executable `wordfreq` in the project root.",
+    "Word definition (Q1): a word is a run of Unicode letters, including non-English letters. Digits, hyphens, punctuation, whitespace and symbols separate words, so \"abc123def\" is two words, \"abc\" and \"def\".",
+    "An apostrophe belongs to a word only when it has a letter on both sides. A leading or trailing apostrophe is not part of the word.",
+    "The typographic apostrophe ’ (U+2019) is treated as ' and printed as ', so \"don’t\" and \"don't\" are the same word.",
+    "Lower-casing uses Python's str.lower(). There is no stemming and no stop-word filtering (Q3).",
+    "Alphabetical tie-break (Q2) uses Python's default code point order on the lower-cased word, so for example 'z' sorts before 'ä'. This is not a locale-aware order.",
+    "Exactly min(N, unique) entries are shown. Words tied at the cut-off are dropped in alphabetical order.",
+    "Empty or word-free file (Q4): exit 0 with total 0, unique 0 and an empty top list. Text output prints a single line saying no words were found.",
+    "Invalid UTF-8 (best judgement, Q4) is treated as an unreadable file: exit 2, a one-line message on stderr, nothing on stdout. A leading UTF-8 BOM is ignored.",
+    "An invalid `--top` (not an integer, zero or negative) exits 2. A `--top` larger than the number of unique words shows all words.",
+    "An unknown `--format` value, a missing file argument or an unknown option also exits 2 with a one-line message on stderr.",
+    "Text output layout: one line per word, with the word and its count in two aligned columns, most frequent first, and no header.",
+    "The whole file is read into memory. Files larger than available memory are out of scope. One file per run, and no reading from stdin."
+  ],
+  "proposedProfile": {
+    "size": "S",
+    "rationale": "A single command-line script with a few files, no UI, no network interface and no persistent state."
+  },
+  "sessionId": "91209777-ae5b-447a-8b1e-a1878d4f685e",
+  "followupsDone": true,
+  "specWritten": true,
+  "specConfirmed": true,
+  "revisions": 0
+}

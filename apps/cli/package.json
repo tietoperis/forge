@@ -12,6 +12,7 @@
   "dependencies": {
     "@forge/engine": "workspace:*",
     "@forge/runtime": "workspace:*",
-    "@forge/shared": "workspace:*"
+    "@forge/shared": "workspace:*",
+    "@forge/state": "workspace:*"
   }
 }

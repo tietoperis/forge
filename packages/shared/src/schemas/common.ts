@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Role catalog identifiers (SPEC ch. 4 and 6). Same names as the files in prompts/roles/. */
+/** Role catalog identifiers (SPEC ch. 4 and 6). Same names as the files in prompts/roles/; "answerer" is the eval-only user simulator (prompts/eval/). */
 export const ROLE_IDS = [
   "pm",
   "prompt-reader",
@@ -16,6 +16,7 @@ export const ROLE_IDS = [
   "reviewer",
   "ui-reviewer",
   "explorer",
+  "answerer",
 ] as const;
 export const RoleIdSchema = z.enum(ROLE_IDS);
 export type RoleId = z.infer<typeof RoleIdSchema>;

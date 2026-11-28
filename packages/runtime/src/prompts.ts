@@ -26,3 +26,10 @@ export async function loadRolePrompt(role: RoleId, promptsDir: string): Promise<
     version: `constitution@${constitution.version}+${role}@${rolePrompt.version}`,
   };
 }
+
+/** An eval-only prompt in prompts/eval/ (no constitution), e.g. the answerer (SPEC ch. 7). */
+export async function loadEvalPrompt(name: string, promptsDir: string): Promise<RolePrompt> {
+  const path = join(promptsDir, "eval", `${name}.md`);
+  const { version, body } = splitFrontmatter(path, await readFile(path, "utf8"));
+  return { text: `${body}\n`, version: `${name}@${version}` };
+}
