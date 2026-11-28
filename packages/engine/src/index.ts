@@ -3,3 +3,8 @@ export * from "./schedule.ts";
 export * from "./transition.ts";
 export * from "./baseline.ts";
 export * from "./engine.ts";
+export * from "./policy/glob.ts";
+export * from "./policy/policy.ts";
+export * from "./git.ts";
+export * from "./permissions.ts";
+export * from "./isolation.ts";

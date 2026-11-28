@@ -194,3 +194,41 @@ describe("results", () => {
     await expect(runtime.run(request({ role: "reviewer", session: { resume: "s-1" } }))).rejects.toThrow(/fresh context/);
   });
 });
+
+describe("tool guard (SPEC ch. 12, layer 2)", () => {
+  const guard = (tool: string, input: Record<string, unknown>) =>
+    tool === "Write" && String(input.file_path).startsWith("tests/") ? "read-only for this role" : null;
+
+  it("denies a guarded call in canUseTool and logs it", async () => {
+    const query = fakeQuery([msg.success("s-1", { word: "x" })]);
+    const { recorder, events } = memoryRecorder();
+    await new SdkRuntime({ authMode: "subscription", queryFn: query, recorder, toolGuard: guard }).run(request());
+    const canUseTool = query.calls[0]!.options.canUseTool!;
+    const signal = { signal: new AbortController().signal, toolUseID: "t1" } as never;
+    expect(await canUseTool("Write", { file_path: "tests/a.ts" }, signal)).toEqual({ behavior: "deny", message: "read-only for this role" });
+    expect(await canUseTool("Edit", { file_path: "src/a.ts" }, signal)).toEqual({ behavior: "allow" });
+    expect(events.find((e) => e.type === "tool.blocked")?.payload).toMatchObject({ tool: "Write", reason: "read-only for this role", role: "implementer" });
+  });
+
+  it("denies the same call in a PreToolUse hook, which also sees auto-approved tools", async () => {
+    const query = fakeQuery([msg.success("s-1", { word: "x" })]);
+    await new SdkRuntime({ authMode: "subscription", queryFn: query, toolGuard: guard }).run(request());
+    const hook = query.calls[0]!.options.hooks!.PreToolUse![0]!.hooks[0]!;
+    const input = (tool: string, toolInput: unknown) =>
+      ({ hook_event_name: "PreToolUse", tool_name: tool, tool_input: toolInput, tool_use_id: "t", session_id: "s-1", transcript_path: "", cwd: "/tmp/project" }) as never;
+    const ctl = { signal: new AbortController().signal };
+    expect(await hook(input("Write", { file_path: "tests/a.ts" }), "t", ctl)).toEqual({
+      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "read-only for this role" },
+    });
+    expect(await hook(input("Read", { file_path: "tests/a.ts" }), "t", ctl)).toEqual({});
+  });
+
+  it("spawns Claude Code as the agent user when one is given", async () => {
+    const query = fakeQuery([msg.success("s-1", { word: "x" })]);
+    await new SdkRuntime({ authMode: "subscription", queryFn: query, agentUser: { name: "agent", uid: 2001, gid: 2000, home: "/home/agent" } }).run(request());
+    expect(query.calls[0]!.options.spawnClaudeCodeProcess).toBeTypeOf("function");
+    const plain = fakeQuery([msg.success("s-1", { word: "x" })]);
+    await new SdkRuntime({ authMode: "subscription", queryFn: plain }).run(request());
+    expect(plain.calls[0]!.options.spawnClaudeCodeProcess).toBeUndefined();
+  });
+});

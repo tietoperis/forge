@@ -1,4 +1,13 @@
-import { query as sdkQuery, type Options, type PermissionResult, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { spawn } from "node:child_process";
+import {
+  query as sdkQuery,
+  type HookJSONOutput,
+  type Options,
+  type PermissionResult,
+  type SDKMessage,
+  type SpawnOptions,
+  type SpawnedProcess,
+} from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { emptyUsage, type ModelUsage, type Usage } from "@forge/shared";
 import { runWithValidation, type AgentBackend, type AttemptInput, type AttemptResult } from "./attempt.ts";
@@ -21,10 +30,23 @@ export const allowListedTools: ToolPolicy = (toolName, _input, request) =>
       : { behavior: "deny", message: `tool ${toolName} is not available to the ${request.role} role` },
   );
 
+/**
+ * Path and command limits of one tool call (SPEC ch. 12, layer 2): null when allowed, otherwise
+ * the reason. Applied both in canUseTool and in a PreToolUse hook, which also sees tools that
+ * need no permission.
+ */
+export type ToolGuard = (toolName: string, input: Record<string, unknown>, request: AgentRequest<unknown>) => string | null;
+
+/** The unprivileged user the agent process runs as inside the container (SPEC ch. 12). */
+export type AgentProcessUser = { name: string; uid: number; gid: number; home: string };
+
 export type SdkRuntimeOptions = {
   authMode: "subscription" | "api_key";
   recorder?: RunRecorder;
   toolPolicy?: ToolPolicy;
+  toolGuard?: ToolGuard;
+  /** Runs Claude Code as this user; needs root (SETUID/SETGID) in the Engine process. */
+  agentUser?: AgentProcessUser;
   /** Environment for the agent process; defaults to process.env. */
   env?: NodeJS.ProcessEnv;
   /** Replaces the SDK's query() in tests. */
@@ -52,6 +74,25 @@ export function agentEnv(base: NodeJS.ProcessEnv, authMode: SdkRuntimeOptions["a
 export function outputJsonSchema(schema: z.ZodType): Record<string, unknown> {
   const { $schema: _omit, ...rest } = z.toJSONSchema(schema, { target: "draft-07" });
   return rest;
+}
+
+/**
+ * Starts Claude Code as the agent user with a group-writable umask, so the files it creates stay
+ * manageable by the Engine (SPEC ch. 12).
+ */
+export function spawnAsUser(user: AgentProcessUser) {
+  return (options: SpawnOptions): SpawnedProcess => {
+    const env = { ...options.env, HOME: user.home, USER: user.name, LOGNAME: user.name };
+    const child = spawn("/bin/sh", ["-c", 'umask 002 && exec "$0" "$@"', options.command, ...options.args], {
+      cwd: options.cwd,
+      env,
+      uid: user.uid,
+      gid: user.gid,
+      signal: options.signal,
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    return child;
+  };
 }
 
 type ResultMessage = Extract<SDKMessage, { type: "result" }>;
@@ -124,15 +165,44 @@ export class SdkRuntime implements AgentRuntime {
       outputFormat: { type: "json_schema", schema: outputJsonSchema(request.outputSchema) },
       settingSources: [],
       permissionMode: "default",
-      canUseTool: (toolName, toolInput) => this.toolPolicy(toolName, toolInput, request),
+      canUseTool: async (toolName, toolInput) => {
+        const reason = await this.guard(toolName, toolInput, request, input.runId);
+        return reason === null ? this.toolPolicy(toolName, toolInput, request) : { behavior: "deny", message: reason };
+      },
+      hooks: {
+        PreToolUse: [
+          {
+            hooks: [
+              async (hookInput): Promise<HookJSONOutput> => {
+                if (hookInput.hook_event_name !== "PreToolUse") return {};
+                const toolInput = (hookInput.tool_input ?? {}) as Record<string, unknown>;
+                const reason = await this.guard(hookInput.tool_name, toolInput, request, input.runId);
+                return reason === null
+                  ? {}
+                  : { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
+              },
+            ],
+          },
+        ],
+      },
       env: agentEnv(this.options.env ?? process.env, this.options.authMode),
       abortController,
     };
+    if (this.options.agentUser !== undefined) options.spawnClaudeCodeProcess = spawnAsUser(this.options.agentUser);
     if (input.session !== "new") options.resume = input.session.resume;
     if (this.options.pathToClaudeCodeExecutable !== undefined) {
       options.pathToClaudeCodeExecutable = this.options.pathToClaudeCodeExecutable;
     }
     return options;
+  }
+
+  /** Applies the tool guard and logs every blocked call as an event (SPEC ch. 12). */
+  private async guard(toolName: string, toolInput: Record<string, unknown>, request: AgentRequest<unknown>, runId: string): Promise<string | null> {
+    const reason = this.options.toolGuard?.(toolName, toolInput, request) ?? null;
+    if (reason !== null) {
+      await this.recorder.event("tool.blocked", { runId, role: request.role, taskId: request.taskId ?? null, tool: toolName, reason });
+    }
+    return reason;
   }
 
   private readonly backend: AgentBackend = {

@@ -1,6 +1,7 @@
 import { open, readFile, truncate, type FileHandle } from "node:fs/promises";
 import { ForgeEventSchema, type ForgeEvent } from "@forge/shared";
 import { StateError } from "./errors.ts";
+import { TrackedFile } from "./integrity.ts";
 
 /** Bytes of a torn line kept in the `log.recovered` event. */
 const RECOVERED_PREVIEW_BYTES = 1024;
@@ -63,12 +64,15 @@ export class EventLog {
   private readonly now: () => Date;
   private queue: Promise<unknown> = Promise.resolve();
   private failure: unknown;
+  /** What this process knows the file contains; see `verify`. */
+  readonly tracked: TrackedFile;
 
-  private constructor(path: string, nextSeq: number, handle: FileHandle, now: () => Date) {
+  private constructor(path: string, nextSeq: number, handle: FileHandle, now: () => Date, tracked: TrackedFile) {
     this.path = path;
     this.nextSeq = nextSeq;
     this.handle = handle;
     this.now = now;
+    this.tracked = tracked;
   }
 
   /**
@@ -78,9 +82,10 @@ export class EventLog {
   static async open(path: string, options: EventLogOptions = {}): Promise<EventLog> {
     const content = await readIfExists(path);
     const { events, torn } = parseLog(path, content);
-    if (torn !== undefined) await truncate(path, content.length - torn.length);
+    const kept = torn === undefined ? content : content.subarray(0, content.length - torn.length);
+    if (torn !== undefined) await truncate(path, kept.length);
     const handle = await open(path, "a");
-    const log = new EventLog(path, events.length, handle, options.now ?? (() => new Date()));
+    const log = new EventLog(path, events.length, handle, options.now ?? (() => new Date()), new TrackedFile(path, kept));
     if (torn !== undefined) {
       await log.append({
         type: "log.recovered",
@@ -116,6 +121,7 @@ export class EventLog {
     const line = `${JSON.stringify(result.data)}\n`;
     try {
       await this.handle.write(line);
+      this.tracked.update(line);
       await this.handle.sync();
     } catch (error) {
       // The file may now end in a torn line; only a reopen can recover it.

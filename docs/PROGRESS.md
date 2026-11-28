@@ -3,9 +3,58 @@
 ## Tila
 
 - **Versio:** v0.1 (ydin)
-- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1–M4 (2026-11-27).
-- **Seuraavaksi:** v0.1 M5: eristys ja polkurajat. Siihen kuuluvat peruskontti, `bin/forge`, tiedosto-oikeudet, `canUseTool`-polkurajat, hookit ja ajon jälkeinen diff-tarkistus (SPEC luku 18).
+- **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1–M4 (2026-11-27) ja M5 (2026-11-28).
+- **Seuraavaksi:** v0.1 M6: rivipohjainen CLI, INTAKE kokoprofiilin ehdotuksineen ja SPEC (Prompt Reader, Spec Analyst) sekä ensimmäinen CLI-savuspeksi (SPEC luku 18).
 - **Suunnitelma:** SPEC v1.2 (2026-11-27) ja M1:n alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+
+## v0.1 M5: eristys ja polkurajat (valmis 2026-11-28)
+
+| DoD | Tila | Näyttö |
+| --- | --- | --- |
+| `forge` käynnistyy tyhjässä kansiossa | täyttyi | `bin/forge --version` → `forge 0.1.0` ja `bin/forge doctor` tyhjässä kansiossa → `doctor: ok`, exit 0. Doctor raportoi Node v26.13.1, Agent SDK 0.3.332 ja Claude Code 2.1.332, Engine uid 0, agentti `agent (2001:2000)` ja OAuth-tokenin (arvoa ei tulosteta). Kansioon ei jäänyt tiedostoja (0 kpl ennen ja jälkeen). `apps/cli/test/doctor.test.ts` |
+| Kansioeristys todennettu | täyttyi | `docker inspect`: `privileged=false`, `CapDrop=[ALL]`, lisätty vain CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID ja SETUID, `no-new-privileges`. Liitokset ovat vain `/project` (kansioliitos) ja `/home/agent` (nimetty taltio). Kontissa ei näy `/Users`-hakemistoa eikä Docker-socketia, eikä kuvassa ole `evals/`- tai `thin/`-hakemistoa (`.dockerignore`), joten piilotetut testisarjat eivät koskaan ole kontissa |
+| Tiedosto-oikeudet todennettu tiedostojärjestelmässä, joka noudattaa niitä | täyttyi | `node /opt/forge/packages/engine/smoke/permissions-check.ts /var/lib/forge` kontissa, agenttikäyttäjä teki oikeat shell-kirjoitukset. Implementerinä `src/`-kirjoitukset onnistuivat. Kirjoitus `tests/`-hakemistoon, `.forge/`-kirjoitus, `rm .forge/plan.md` ja `chmod 777 .forge` estyivät. Test Authorina `tests/`-kirjoitus onnistui ja `.forge/`-kirjoitus estyi. Tunnistus: `enforced` |
+| Oikeuksien tunnistus raportoi projektikansion tilan | täyttyi | Sama tarkistus `/project`-kansioliitoksessa (macOS, Docker Desktop): kaikki kirjoitukset onnistuivat, ja tunnistus palautti `not_enforced`. `forge doctor`: `file permissions: project folder not_enforced, container file system enforced` sekä varoitus. `createIsolation` kirjaa tapahtuman `isolation.checked` (`isolation.test.ts`) |
+| Kielletty kirjoitus estyy kaikilla kerroksilla, jotka voivat sen estää, myös shell-komennolla tehtynä | täyttyi | **Kerros 1:** ks. yllä, shell-kirjoitus estyy kontin tiedostojärjestelmässä. **Kerros 2:** `policy.test.ts` (Write, Edit, MultiEdit ja NotebookEdit sekä shell-kohteet `>`, `>>`, `tee`, `cp`, `mv`, `touch`, `rm` ja `cd`-ketju) ja `sdk-runtime.test.ts` (sama tarkistus sekä `canUseTool`- että `PreToolUse`-hookissa, ja jokainen esto kirjataan `tool.blocked`-tapahtumana). **Kerros 3:** `isolation.test.ts` ja `tests/scenarios/engine-isolation.test.ts`. Tiedostojärjestelmän kautta tehty kirjoitus (kuten shell-komento, jota kerros 2 ei näe) heikensi hyväksymistestiä. Yritys epäonnistui tilaan `path_violation`, puu palautettiin checkpointiin (myös sallitut muutokset), ja uusintayritys sai rikkomuslistan ja onnistui. Lukeva Reviewer, joka kirjoittaa, epäonnistuu samoin. Lokin muokkaus pysäyttää ajon tilaan `awaiting_user` |
+| Agentti toimii erillisenä käyttäjänä oikealla mallilla | täyttyi | Hyväksytty savuajo kontissa (2 Haiku 5.5 -kutsua): `SMOKE PASSED`, sama sessio molemmissa kutsuissa. Session tiedosto `/home/agent/.claude/projects/…/da6400bd-….jsonl` on käyttäjän `2001:2000` omistama, ja `apiKeySource` on `none` (OAuth). Tulos: `evals/smoke/results/m5-runtime-session-2026-11-28T10-49-25-659Z.json` |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` | läpi | `pnpm test`: 23 testitiedostoa, 532 testiä, tyyppivirheitä 0; typecheck ja lint päättyvät koodiin 0; `node --test thin/test/*.test.mjs` 21/21 |
+
+**Oikeat mallikutsut:** hyväksytty 2 Haiku-kutsua kontissa agenttikäyttäjänä; toteutui 2, hinta noin 0,0007 USD.
+
+**Tiedostot**
+
+- `packages/engine/src/`:
+  - `policy/glob.ts`, `policy/policy.ts`: polku- ja komentosäännöt, shell-kirjoituskohteet
+  - `git.ts`: checkpoint, muutetut polut, palautus
+  - `permissions.ts`: agenttikäyttäjä, oikeudet roolin mukaan, toimivuuden tunnistus
+  - `isolation.ts`: `createIsolation`, `createToolGuard`
+- `runPlan` kutsuu isolaatiota jokaisen agenttiajon ympärillä.
+- `packages/state/src/integrity.ts` ja `StateStore.verifyLogIntegrity()`.
+- `packages/runtime`: `toolGuard` (`canUseTool` ja `PreToolUse`-hook), `agentUser` (`spawnClaudeCodeProcess` agenttikäyttäjänä, umask 002), `sdkVersions()`.
+- `apps/cli`: `forge --version` ja `forge doctor [--json]`.
+- `devcontainer/Dockerfile`, `.dockerignore`, `bin/forge`.
+- `packages/engine/smoke/permissions-check.ts`.
+
+**Päätökset (käyttäjä hyväksyi 2026-11-28, SPEC luvut 12, 18 ja 20)**
+
+- **Tunnista ja raportoi (vaihtoehto A).** Docker Desktopin kansioliitos macOS:ssä ei noudata Unix-oikeuksia. Agentti pystyi kirjoittamaan Enginen omistamiin vain luku -tiedostoihin ja poistamaan niitä, ja sen luomat tiedostot näkyivät uid 0:n omistamina. Kerros 1 on siksi käytössä aina, mutta sen toimivuus tunnistetaan käynnistyksessä ja raportoidaan.
+- **Lokin eheystarkistus.** Engine pitää kirjaa jokaisen kirjoittamansa lokitiedoston koosta ja SHA-256-tiivisteestä ja vertaa niitä jokaisen agenttiajon jälkeen. Muuttunut tai odottamaton tiedosto pysäyttää ajon.
+- **M5:n DoD muotoiltiin uudelleen** samalla päätöksellä: oikeudet todennetaan tiedostojärjestelmässä, joka noudattaa niitä, ja esto vaaditaan kerroksilta, jotka voivat estää.
+- **Engine ajetaan kontissa rootina** rajatuilla capabilityillä (CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID ja SETUID; `no-new-privileges`), koska sen pitää vaihtaa tiedostojen omistajia ja käynnistää agentti toisena käyttäjänä. Agentti `agent` (2001) kuuluu ryhmään `agents` (2000). Projektin tiedostot ovat `root:agents`-omistuksessa ja ryhmän kirjoitettavissa, ja `.forge/` ja `.git/` ovat vain rootin.
+- **Kontti on kansiokohtainen** (nimi kansion polun tiivisteestä), koska liitosta ei voi lisätä käynnissä olevaan konttiin. Agentin kotihakemisto on kansiokohtaisessa nimetyssä taltiossa, joten sessiot säilyvät kontin uudelleenluonnissa. Kontti luodaan uudelleen, kun kuva vaihtuu (`FORGE_REBUILD=1` rakentaa kuvan, `FORGE_RECREATE=1` luo kontin uudelleen).
+- **Token välitetään ympäristömuuttujana** ilman arvoa komentorivillä (`-e CLAUDE_CODE_OAUTH_TOKEN`).
+- **Checkpoint tehdään juuri ennen jokaista agenttiajoa.** Engine ajaa gitin omalla identiteetillään, ilman projektin hookeja ja `safe.directory=*`-asetuksella.
+
+**Havainnot**
+
+- **Palautus checkpointiin poistaa tyhjät hakemistot,** koska git ei seuraa niitä. Tämä löytyi skenaariotestistä, ja se on oikea toiminta: checkpoint ei sisällä tyhjiä hakemistoja.
+- **macOS:n bash 3.2:ssa tyhjä taulukko kaatuu `set -u` -tilassa.** `bin/forge` korjattiin.
+
+**Avoimet asiat M5:n jälkeen**
+
+- **macOS:ssä kerros 1 ei estä kirjoituksia projektikansiossa.** Shell-komennolla tehty kielletty kirjoitus ehtii tapahtua, ja kerros 3 palauttaa sen ajon jälkeen. Linux-isännällä kansioliitos noudattaa oikeuksia, mutta sitä ei ole todennettu, koska käytössä on vain Docker Desktop.
+- **Kerros 3 ei näe gitin ohittamia polkuja** (esimerkiksi `node_modules/` ja `dist/`), paitsi `.forge/log/`-hakemiston, jonka eheystarkistus kattaa. Muutos `.gitignore`-tiedostoon näkyy itse muutoksena.
+- **Verkkorajausta ei vielä ole** (v0.4).
 
 ## v0.1 M4: `engine`-ydin (valmis 2026-11-27)
 

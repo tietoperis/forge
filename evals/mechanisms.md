@@ -23,6 +23,8 @@ Päivitetty 2026-11-27 K4:n jälkeen. Lähteet:
 | Deterministiset portit | ei lippua (turvaraja) | K1-yhteenveto 2 ja 3 | `gate.acceptance` 11 löydöstä (cli-bank 10, task-flow 1) | käytössä, ei lippua |
 | Polkurajat (PreToolUse-hook) | ei lippua (turvaraja) | SPEC luku 12 | 0 estettyä toimintoa 9 ajossa | käytössä, ei lippua |
 | Diff-tarkistus agenttiajon jälkeen | ei lippua (turvaraja) | SPEC luku 12 | 0 rikkomusta 9 ajossa | käytössä, ei lippua |
+| Tiedosto-oikeudet roolin mukaan (agenttikäyttäjä) | ei lippua (turvaraja) | SPEC luku 12 | v0.1 M5: toimii kontin tiedostojärjestelmässä; macOS:n kansioliitos ei noudata oikeuksia, joten tila tunnistetaan ja raportoidaan | käytössä, ei lippua |
+| Lokin eheystarkistus agenttiajon jälkeen | ei lippua (turvaraja) | SPEC luku 12; v0.1 M5: `.forge/log/` on gitin ulkopuolella, joten diff-tarkistus ei näe sitä | Ei vielä oikeaa ajoa | käytössä, ei lippua |
 | Skaalautuva agenttiajojen katto | ei lippua (budjetti) | K4 cli-bank ja library-api: kiinteä katto 30 | Yksikään 0.0.1-ajo ei pysähtynyt kattoon | käytössä, ei lippua |
 
 Turvarajat ja budjetit eivät ole lippuja (SPEC luku 14), joten niille ei ajeta ablaatiota. Niiden rivi kertoo, toimivatko ne ja aiheuttivatko ne turhia pysähdyksiä.

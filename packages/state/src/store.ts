@@ -1,5 +1,5 @@
 import { mkdir, open, readFile, readdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 import {
@@ -14,6 +14,7 @@ import {
 import { cleanupStaleTemp, writeFileAtomic } from "./atomic.ts";
 import { StateError } from "./errors.ts";
 import { EventLog, type NewEvent } from "./event-log.ts";
+import { TrackedFile, listFiles } from "./integrity.ts";
 import { assertRunId, forgePaths, type ForgePaths } from "./paths.ts";
 
 /** Typed state documents and their schemas (SPEC ch. 4). */
@@ -66,10 +67,13 @@ function issues(error: z.ZodError): string {
 export class StateStore {
   readonly paths: ForgePaths;
   private readonly log: EventLog;
+  /** Transcripts by path, for the log integrity check. */
+  private readonly transcripts: Map<string, TrackedFile>;
 
-  private constructor(paths: ForgePaths, log: EventLog) {
+  private constructor(paths: ForgePaths, log: EventLog, transcripts: Map<string, TrackedFile>) {
     this.paths = paths;
     this.log = log;
+    this.transcripts = transcripts;
   }
 
   /**
@@ -84,7 +88,12 @@ export class StateStore {
       await writeFileAtomic(paths.gitignore, GITIGNORE);
     }
     const log = await EventLog.open(paths.events, options.now === undefined ? {} : { now: options.now });
-    return new StateStore(paths, log);
+    const transcripts = new Map<string, TrackedFile>();
+    for (const name of await listFiles(paths.runsDir)) {
+      const path = join(paths.runsDir, name);
+      transcripts.set(path, new TrackedFile(path, await readFile(path)));
+    }
+    return new StateStore(paths, log, transcripts);
   }
 
   /** Reads a typed document; undefined if it does not exist yet. */
@@ -160,13 +169,38 @@ export class StateStore {
   /** Appends one record to an agent run's transcript .forge/log/runs/<runId>.jsonl (log only, not state). */
   async appendRunRecord(runId: string, record: unknown): Promise<void> {
     const path = this.paths.run(assertRunId(runId));
+    const line = `${JSON.stringify(record)}\n`;
+    let tracked = this.transcripts.get(path);
+    if (tracked === undefined) {
+      tracked = new TrackedFile(path);
+      this.transcripts.set(path, tracked);
+    }
     const handle = await open(path, "a");
     try {
-      await handle.write(`${JSON.stringify(record)}\n`);
+      await handle.write(line);
+      tracked.update(line);
       await handle.sync();
     } finally {
       await handle.close();
     }
+  }
+
+  /**
+   * Checks that .forge/log/ holds exactly what this store wrote (SPEC ch. 12). The log is
+   * outside git, so the diff check cannot see it. Returns the violations; empty when intact.
+   */
+  async verifyLogIntegrity(): Promise<string[]> {
+    const violations: string[] = [];
+    const tracked = [this.log.tracked, ...this.transcripts.values()];
+    for (const file of tracked) {
+      const problem = await file.verify();
+      if (problem !== null) violations.push(`${relative(this.paths.root, file.path)}: ${problem}`);
+    }
+    const known = new Set(tracked.map((f) => relative(this.paths.logDir, f.path)));
+    for (const name of await listFiles(this.paths.logDir)) {
+      if (!known.has(name)) violations.push(`${relative(this.paths.root, join(this.paths.logDir, name))}: unexpected file`);
+    }
+    return violations;
   }
 
   /** All events, validated. */

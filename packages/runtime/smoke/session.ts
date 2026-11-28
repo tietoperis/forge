@@ -1,14 +1,14 @@
 // M3 component smoke (SPEC ch. 15): one real agent run returns schema-valid output, and a
 // second call continues the same session. Two calls on Haiku, no tools.
 // Usage: node packages/runtime/smoke/session.ts   (CLAUDE_CODE_OAUTH_TOKEN or ~/.forge/oauth_token)
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { MODEL_IDS } from "@forge/shared";
 import { StateStore } from "@forge/state";
-import { SdkRuntime, storeRecorder, type AgentRequest, type AgentResult } from "../src/index.ts";
+import { SdkRuntime, storeRecorder, type AgentProcessUser, type AgentRequest, type AgentResult } from "../src/index.ts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CODE_WORD = "tangerine-47";
@@ -34,12 +34,24 @@ function summary(result: AgentResult<unknown>) {
     : { ok: false, failure: result.failure, detail: result.detail, sessionId: result.sessionId ?? null, usage: result.usage };
 }
 
+/** In the Forge container (root with an "agent" user) the agent runs as that user (M5). */
+async function agentUser(): Promise<AgentProcessUser | undefined> {
+  if (process.getuid?.() !== 0) return undefined;
+  const line = (await readFile("/etc/passwd", "utf8").catch(() => "")).split("\n").find((l) => l.startsWith("agent:"));
+  if (line === undefined) return undefined;
+  const [, , uid, gid, , home] = line.split(":");
+  return { name: "agent", uid: Number(uid), gid: Number(gid), home: home ?? "/home/agent" };
+}
+
+const user = await agentUser();
 const project = await mkdtemp(join(tmpdir(), "forge-smoke-m3-"));
+await chmod(project, 0o755);
 const store = await StateStore.open(project);
 const runtime = new SdkRuntime({
   authMode: "subscription",
   recorder: storeRecorder(store),
   env: { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: await token() },
+  ...(user === undefined ? {} : { agentUser: user }),
 });
 
 const base = {
@@ -93,7 +105,9 @@ const record = {
   ts: now,
   passed,
   checks,
-  forge: { version: "0.1.0", milestone: "M3" },
+  forge: { version: "0.1.0", milestone: process.env.FORGE_SMOKE_MILESTONE ?? "M3" },
+  agentUser: user === undefined ? null : `${user.name} (${user.uid}:${user.gid})`,
+  container: process.env.IS_SANDBOX === "1",
   model: MODEL_IDS.haiku,
   ...(await sdkVersions()),
   authMode: "subscription",
@@ -102,9 +116,9 @@ const record = {
   calls: [summary(firstResult), ...(secondResult === undefined ? [] : [summary(secondResult)])],
   events: events.map((e) => e.type),
 };
-const resultsDir = join(repoRoot, "evals", "smoke", "results");
+const resultsDir = process.env.FORGE_SMOKE_RESULTS ?? join(repoRoot, "evals", "smoke", "results");
 await mkdir(resultsDir, { recursive: true });
-const out = join(resultsDir, `m3-runtime-session-${now.replace(/[:.]/g, "-")}.json`);
+const out = join(resultsDir, `${(process.env.FORGE_SMOKE_MILESTONE ?? "M3").toLowerCase()}-runtime-session-${now.replace(/[:.]/g, "-")}.json`);
 await writeFile(out, `${JSON.stringify(record, null, 2)}\n`);
 console.log(passed ? "SMOKE PASSED" : "SMOKE FAILED", JSON.stringify(checks));
 console.log("result:", out, "transcripts:", join(project, ".forge", "log", "runs"));

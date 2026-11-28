@@ -1,0 +1,10 @@
+# Never in the image: the hidden test suites and every other eval input (CLAUDE.md, eval rules).
+evals
+thin
+docs
+tests
+bin
+.git
+.forge
+**/node_modules
+**/.DS_Store

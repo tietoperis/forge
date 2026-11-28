@@ -10,6 +10,7 @@ import {
 import type { AgentFailure, AgentRequest, AgentResult, AgentRuntime, AgentSession } from "@forge/runtime";
 import type { StateStore } from "@forge/state";
 import { validateGraph } from "./graph.ts";
+import type { Isolation } from "./isolation.ts";
 import { effectiveConcurrency, graphStatus, schedule, VERSION_MAX_CONCURRENCY } from "./schedule.ts";
 
 export type AttemptContext = {
@@ -31,6 +32,8 @@ export type RunPlanDeps = {
   requestFor: (item: WorkItem, ctx: AttemptContext) => AgentRequest<unknown> | Promise<AgentRequest<unknown>>;
   /** Runs after each successful agent run; a failed check counts as a failed attempt. */
   afterItem?: (item: WorkItem, result: AgentResult<unknown> & { ok: true }) => Promise<ItemCheck>;
+  /** Permissions, checkpoint, diff check and log integrity around each agent run (SPEC ch. 12). */
+  isolation?: Isolation;
   /** Runs work items without a role (final_verify) through the gates. */
   runEngineItem?: (item: WorkItem) => Promise<ItemCheck>;
   now?: () => Date;
@@ -40,7 +43,7 @@ export type RunPlanDeps = {
 export type RunOutcome =
   | { status: "done" }
   | { status: "paused_limit"; itemId: string; resetsAt?: string }
-  | { status: "awaiting_user"; reason: "attempts_exhausted" | "aborted" | "stuck"; itemId?: string; detail: string }
+  | { status: "awaiting_user"; reason: "attempts_exhausted" | "aborted" | "stuck" | "isolation"; itemId?: string; detail: string }
   | { status: "budget_exceeded"; agentRuns: number; cap: number };
 
 function withStatus(plan: WorkPlan, id: string, status: WorkItem["status"]): WorkPlan {
@@ -131,12 +134,20 @@ export async function runPlan(deps: RunPlanDeps): Promise<RunOutcome> {
       }
       const ctx: AttemptContext = previous === undefined ? { session, attempt } : { session, attempt, previous };
       const request = await deps.requestFor(item, ctx);
+      await deps.isolation?.beforeAttempt(item);
       const result = await runtime.run(request);
       agentRuns += 1;
+      // The isolation checks run after every agent run, failed ones included (SPEC ch. 12).
+      const isolated = deps.isolation === undefined ? ({ ok: true } as const) : await deps.isolation.afterAttempt(item);
       await store.commit({
         type: ATTEMPT_EVENT,
         payload: { itemId: item.id, attempt, ok: result.ok, failure: result.ok ? null : result.failure, sessionId: result.sessionId ?? null, usage: result.usage },
       });
+
+      if (!isolated.ok && isolated.fatal === true) {
+        await setStatus(item, "failed", "workitem.failed", { failure: isolated.failure, detail: isolated.detail });
+        return { status: "awaiting_user", reason: "isolation", itemId: item.id, detail: isolated.detail };
+      }
 
       if (!result.ok) {
         const failure: AgentFailure = result;
@@ -150,7 +161,10 @@ export async function runPlan(deps: RunPlanDeps): Promise<RunOutcome> {
           await setStatus(item, "pending", "workitem.aborted");
           return { status: "awaiting_user", reason: "aborted", itemId: item.id, detail: failure.detail };
         }
-        previous = { failure: failure.failure, detail: failure.detail };
+        previous = isolated.ok ? { failure: failure.failure, detail: failure.detail } : { failure: isolated.failure, detail: isolated.detail };
+      } else if (!isolated.ok) {
+        // A path violation fails the attempt; the tree is already restored to the checkpoint.
+        previous = { failure: isolated.failure, detail: isolated.detail };
       } else {
         if (group !== undefined) {
           sessions = { ...sessions, [group]: { sessionId: result.sessionId, role: item.role, updatedAt: now().toISOString() } };

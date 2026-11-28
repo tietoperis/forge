@@ -1,0 +1,17 @@
+{
+  "name": "@forge/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "forge": "./src/main.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@forge/engine": "workspace:*",
+    "@forge/runtime": "workspace:*",
+    "@forge/shared": "workspace:*"
+  }
+}
