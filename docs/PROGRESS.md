@@ -5,7 +5,7 @@
 - **Versio:** v0.1 (ydin)
 - **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1–M4 (2026-11-27) ja M5 (2026-11-28).
 - **Seuraavaksi:** v0.1 M6: rivipohjainen CLI, INTAKE kokoprofiilin ehdotuksineen ja SPEC (Prompt Reader, Spec Analyst) sekä ensimmäinen CLI-savuspeksi (SPEC luku 18).
-- **Suunnitelma:** SPEC v1.2 (2026-11-27) ja M1:n alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+- **Suunnitelma:** SPEC v1.2 (2026-11-27) ja jokaisen virstanpylvään M1–M5 alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa" … "M5:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
 
 ## v0.1 M5: eristys ja polkurajat (valmis 2026-11-28)
 

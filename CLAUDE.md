@@ -58,7 +58,7 @@ v0.0 ei sisällä TypeScript-monorepoa eikä Engineä. Sen tuotokset ovat:
 - Oikeita mallikutsuja (tilauksen käyttörajat) tehdään vain, kun DoD sitä vaatii. Kerro etukäteen, mitä ajat.
 - Vain `state`-paketti kirjoittaa `.forge/`-tiedostoihin. Kirjoitukset ovat atomisia. Tapahtumaloki ja transkriptit ovat `.forge/log/`-hakemistossa gitin ulkopuolella.
 - Jokainen mekanismi on kytkettävissä pois `mechanisms`-lipulla (SPEC luku 14). Turvarajat ja APPROVE eivät ole lippuja.
-- Polkurajat valvotaan kolmella kerroksella: tiedosto-oikeudet, `canUseTool` ja ajon jälkeinen diff-tarkistus (SPEC luku 12). Diff-tarkistus on pakollinen jokaisen agenttiajon jälkeen.
+- Polkurajat valvotaan kolmella kerroksella: tiedosto-oikeudet, `canUseTool` ja ajon jälkeinen diff-tarkistus (SPEC luku 12). Diff-tarkistus on pakollinen jokaisen agenttiajon jälkeen. Docker Desktopin kansioliitos macOS:ssä ei noudata tiedosto-oikeuksia, joten siellä projektikansiota suojaavat vain `canUseTool`, hookit ja ajon jälkeinen tarkistus. Engine tunnistaa tilan käynnistyksessä ja raportoi sen (`forge doctor`, `isolation.checked`). `.forge/log/` tarkistetaan erikseen eheystarkistuksella, koska se on gitin ulkopuolella.
 - Engine ajaa työgraafia (SPEC luku 9): riippumattomat työyksiköt samanaikaisesti, jokainen kirjoittava työyksikkö omassa worktreessään, yhdistäminen yksi kerrallaan porttien kautta. PM:n työsuunnitelma validoidaan aina deterministisiä perustasoja vasten.
 - Implementer jatkaa samaa sessiota tehtäväryhmän sisällä. Tarkistavat roolit (Reviewer, Test Author, Critic) aloittavat aina tyhjällä kontekstilla.
 - Jokaisella löydöksellä on `mechanism`-kenttä, ja loppuraportissa on Mikä löysi minkä -taulukko.
