@@ -5,10 +5,12 @@ import type { ProjectContext } from "./context.ts";
 import { TerminalIO } from "./io.ts";
 import { LineReader } from "./lines.ts";
 import { budgetText, statusText } from "./reports.ts";
+import { stopProject } from "@forge/engine";
 
 const HELP = `Commands:
   /intake [prompt.md] [--attach <file>]...   start (or restart) Spec Intake
   /resume                                     continue from the saved step
+  /stop                                       stop the project here (also at a question)
   /status                                     phase, profile, intake, requirements
   /budget                                     usage, limits, authentication, your time
   /help, /quit
@@ -42,6 +44,11 @@ export async function runRepl(ctx: ProjectContext, streams: { input: Readable; o
           case "/help":
             write(`${HELP}\n`);
             break;
+          case "/stop": {
+            const state = await stopProject(ctx.store, ctx.config);
+            write(state === undefined ? "Nothing to stop.\n" : `Stopped (phase ${"resumeTo" in state ? state.resumeTo : state.phase} is saved). Continue with /resume.\n`);
+            break;
+          }
           case "/status":
             write(`${await statusText(ctx.store)}\n`);
             break;

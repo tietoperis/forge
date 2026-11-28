@@ -1,0 +1,145 @@
+{
+  "rounds": [
+    {
+      "round": 1,
+      "questions": [
+        {
+          "id": "Q1",
+          "category": "gap",
+          "impact": "scope",
+          "question": "What counts as a word? For example, are \"don't\", \"well-known\", \"42\" and \"café\" each one word?",
+          "suggestedAnswer": "A word is a run of Unicode letters and digits. An apostrophe or hyphen between two letters stays inside the word, so \"don't\" and \"well-known\" are one word each. Numbers like \"42\" count as words. \"café\" is one word. Everything else separates words.",
+          "rationale": "The word definition decides every count in the output, and neither the prompt nor the contract fixes it."
+        },
+        {
+          "id": "Q2",
+          "category": "gap",
+          "impact": "scope",
+          "question": "How should words with the same count be ordered, and which ones make the cut when a tie crosses the N boundary?",
+          "suggestedAnswer": "Sort by count from high to low, then alphabetically by word. Cut at exactly N entries, so tied words past position N are dropped.",
+          "rationale": "Without a fixed tie-break the output is not deterministic, and scripts or automated checks cannot rely on it."
+        },
+        {
+          "id": "Q3",
+          "category": "gap",
+          "impact": "scope",
+          "question": "What should happen with an empty file, or a file that has no words?",
+          "suggestedAnswer": "Treat it as a success with exit status 0. JSON output is {\"total\": 0, \"unique\": 0, \"top\": []}, and text output prints nothing.",
+          "rationale": "The contract covers missing or unreadable files but not empty ones, and treating an empty file as an error is also a plausible reading."
+        },
+        {
+          "id": "Q4",
+          "category": "gap",
+          "impact": "scope",
+          "question": "Should a file that is not valid UTF-8 count as an unreadable file (exit 2) or be read leniently?",
+          "suggestedAnswer": "Treat invalid UTF-8 as unreadable: exit with status 2, print a one-line message on standard error and write nothing to standard output.",
+          "rationale": "The contract says the input is UTF-8 but does not say what happens when it is not."
+        },
+        {
+          "id": "Q5",
+          "category": "gap",
+          "impact": "scope",
+          "question": "What should the default text output look like?",
+          "suggestedAnswer": "One line per word in the form `<count> <word>`, with the count right-aligned and the most frequent word first. No header and no totals line.",
+          "rationale": "The contract leaves the text layout open, and it is what the user sees by default."
+        },
+        {
+          "id": "Q6",
+          "category": "ambiguity",
+          "impact": "scope",
+          "question": "Should common words like \"the\", \"a\" and \"and\" be counted, or filtered out as stopwords?",
+          "suggestedAnswer": "Count every word. There is no stopword filtering.",
+          "rationale": "The contract's own example has \"the\" as the top word, which suggests no filtering, but users who want \"most common words\" often expect stopwords removed."
+        },
+        {
+          "id": "Q7",
+          "category": "gap",
+          "impact": "scope",
+          "question": "Are invalid --format values and unknown options also errors with exit status 2?",
+          "suggestedAnswer": "Yes. Any usage error (unknown option, invalid --format, missing file argument) exits with status 2, prints a one-line message on standard error and writes nothing to standard output.",
+          "rationale": "The contract only lists a bad file and an invalid --top as errors."
+        }
+      ],
+      "answers": [
+        {
+          "questionId": "Q1",
+          "answer": "A word is a run of letters. Apostrophes inside a word belong to it, so \"don't\" is one word. \"well-known\" is two words (hyphen separates). \"42\" is not a word, since digits separate words. \"café\" is one word, because non-English letters like ä, ö and é count as letters.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q2",
+          "answer": "Words with the same count are listed in alphabetical order. If N is larger than the number of different words, show all of them.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q3",
+          "answer": "It's not an error: total 0, unique 0 and an empty top list.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q4",
+          "answer": "Use your best judgement and state the assumption.",
+          "source": "judgement"
+        },
+        {
+          "questionId": "Q5",
+          "answer": "Use your best judgement and state the assumption.",
+          "source": "judgement"
+        },
+        {
+          "questionId": "Q6",
+          "answer": "Count them. There is no stop-word filtering and no stemming; every word counts as it is, only lower-cased.",
+          "source": "answers_file"
+        },
+        {
+          "questionId": "Q7",
+          "answer": "Use your best judgement and state the assumption.",
+          "source": "judgement"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "questions": [
+        {
+          "id": "Q8",
+          "category": "gap",
+          "impact": "scope",
+          "question": "Your answer says apostrophes inside a word belong to it. Two cases are still open: (a) is the typographic apostrophe ’ (U+2019, as in \"don’t\") treated the same as the straight ' ? (b) What happens to apostrophes at the start or end of a word, as in 'hello' or dogs' ?",
+          "suggestedAnswer": "(a) Yes. ’ counts like ' and is turned into ' in the output, so \"don’t\" and \"don't\" are the same word. (b) An apostrophe only belongs to a word when it sits between two letters. Leading and trailing apostrophes are dropped, so 'hello' gives \"hello\" and dogs' gives \"dogs\".",
+          "rationale": "Text copied from word processors or the web often uses ’, and quoted words are common, so these choices change the counts for ordinary input."
+        }
+      ],
+      "answers": [
+        {
+          "questionId": "Q8",
+          "answer": "Use your best judgement and state the assumption.",
+          "source": "judgement"
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    "Lower-casing uses Python's str.lower(); no further Unicode normalisation is applied.",
+    "JSON output is written as one line followed by a newline; key order is total, unique, top.",
+    "Only one input file is accepted; standard input is not supported.",
+    "A file that is not valid UTF-8 is treated as unreadable: exit status 2, a one-line message on standard error, nothing on standard output. A leading UTF-8 BOM is ignored.",
+    "Text output prints one line per word as `<count> <word>`, with the count right-aligned to the widest count, most frequent first. There is no header or totals line, and an empty result prints nothing.",
+    "All usage errors (unknown option, invalid --format value, missing or extra file argument) exit with status 2, print a one-line message on standard error and write nothing to standard output.",
+    "Combining marks that follow a letter belong to the word, so a decomposed \"café\" stays one word; text is not otherwise normalised.",
+    "Alphabetical order means Python's default string order on the lower-cased word.",
+    "The list is cut at exactly N entries, so tied words past position N are dropped.",
+    "The typographic apostrophe ’ (U+2019) is treated like the straight apostrophe ' and is written as ' in the output, so \"don’t\" and \"don't\" count as the same word.",
+    "An apostrophe belongs to a word only when it sits between two letters. Leading and trailing apostrophes are dropped, so 'hello' counts as \"hello\" and dogs' counts as \"dogs\"."
+  ],
+  "deferredQuestions": [],
+  "proposedProfile": {
+    "size": "S",
+    "rationale": "This is a single standard-library Python script with a few files, no UI and no persistent state."
+  },
+  "sessionId": "20289881-91d8-45fa-81a0-4fdfb63d80e9",
+  "followupsDone": true,
+  "specWritten": true,
+  "specConfirmed": true,
+  "revisions": 0
+}

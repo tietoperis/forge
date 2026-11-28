@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultConfig, parseConfig, type Answer, type ForgeConfig, type Question } from "@forge/shared";
 import { ScriptedRuntime, fail, ok, storeRecorder } from "@forge/runtime";
 import { StateStore } from "@forge/state";
-import { continueIntake, createIsolation, startIntake, type IntakeDeps, type IntakeIO } from "@forge/engine";
+import { UserStopRequest, continueIntake, createIsolation, startIntake, stopProject, type IntakeDeps, type IntakeIO } from "@forge/engine";
 
 const promptsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "prompts");
 
@@ -279,5 +279,52 @@ describe("read-only intake roles", () => {
     expect(outcome.status).toBe("done");
     expect(await readFile(join(dir, "notes.md"), "utf8")).toBe("mine\n");
     expect((await store.events()).some((e) => e.type === "isolation.path_violation")).toBe(true);
+  });
+});
+
+describe("/stop", () => {
+  it("typed at a question stops the intake and /resume asks the same round again", async () => {
+    const runtime = new ScriptedRuntime([{ role: "prompt-reader", returns: questionsOut(draft("scope", "x")) }]);
+    const stopping: IntakeIO = {
+      answer: () => Promise.reject(new UserStopRequest()),
+      confirmSpec: () => Promise.reject(new Error("not reached")),
+      notify: () => {},
+    };
+    expect(await startIntake(deps(runtime, stopping), input)).toEqual({ status: "stopped" });
+    expect((await store.read("project"))!.state).toEqual({ phase: "STOPPED", resumeTo: "INTAKE" });
+
+    const session = runtime.calls[0]!.sessionId;
+    const io = new ScriptedIO();
+    const next = new ScriptedRuntime(
+      [
+        { role: "prompt-reader", returns: noFollowups },
+        { role: "prompt-reader", returns: specOut() },
+        { role: "spec-analyst", returns: analystOut() },
+      ],
+      { knownSessions: [session] },
+    );
+    expect((await continueIntake(deps(next, io))).status).toBe("done");
+    expect(io.asked[0]!.map((q) => q.question)).toEqual(["x"]);
+  });
+
+  it("at the prompt saves STOPPED with the phase to resume, and does nothing without a project", async () => {
+    expect(await stopProject(store, defaultConfig())).toBeUndefined();
+    await startIntake(deps(new ScriptedRuntime([{ role: "prompt-reader", returns: questionsOut() }, { role: "prompt-reader", returns: specOut() }, { role: "spec-analyst", returns: analystOut() }]), new ScriptedIO()), input);
+    expect(await stopProject(store, defaultConfig())).toEqual({ phase: "STOPPED", resumeTo: "PLAN" });
+    expect(await stopProject(store, defaultConfig())).toBeUndefined();
+  });
+});
+
+describe("assumptions", () => {
+  it("the spec step's list replaces the earlier ones and follow-ups add only new ones", async () => {
+    const runtime = new ScriptedRuntime([
+      { role: "prompt-reader", returns: ok({ questions: [draft("scope", "x")], assumptions: ["A", "B"], sizeProfile: size }) },
+      { role: "prompt-reader", returns: ok({ questions: [], assumptions: ["B", "C"] }) },
+      { role: "prompt-reader", returns: ok({ specMd: "spec", sizeProfile: size, assumptions: ["A", "C"] }) },
+      { role: "spec-analyst", returns: analystOut() },
+    ]);
+    await startIntake(deps(runtime, new ScriptedIO()), input);
+    expect(runtime.calls[2]!.prompt).toMatch(/"A",\s*"B",\s*"C"/);
+    expect((await store.read("questions"))!.assumptions).toEqual(["A", "C"]);
   });
 });

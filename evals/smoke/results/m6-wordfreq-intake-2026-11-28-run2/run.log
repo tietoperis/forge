@@ -1,0 +1,15 @@
+forge: building image forge:0.1.0 ...
+Forge has 7 question(s) (round 1).
+  Q1 [answers_file]: A word is a run of letters. Apostrophes inside a word belong to it, so "don't" is one word. "well-known" is two words (hyphen separates). "42" is not a word, since digits separate words. "café" is one word, because non-English letters like ä, ö and é count as letters.
+  Q2 [answers_file]: Words with the same count are listed in alphabetical order. If N is larger than the number of different words, show all of them.
+  Q3 [answers_file]: It's not an error: total 0, unique 0 and an empty top list.
+  Q4 [judgement]: Use your best judgement and state the assumption.
+  Q5 [judgement]: Use your best judgement and state the assumption.
+  Q6 [answers_file]: Count them. There is no stop-word filtering and no stemming; every word counts as it is, only lower-cased.
+  Q7 [judgement]: Use your best judgement and state the assumption.
+Forge has 1 question(s) (round 2).
+  Q8 [judgement]: Use your best judgement and state the assumption.
+spec.md confirmed automatically (--yes).
+SPEC done: 12 requirements (9 must). Profile S (baseline S). Next: /plan (v0.1 M7).
+Intake and SPEC are done (profile S). Planning (/plan) arrives in v0.1 M7.
+exit=0

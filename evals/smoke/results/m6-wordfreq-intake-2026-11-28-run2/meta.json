@@ -1,0 +1,99 @@
+{
+  "smoke": "m6-wordfreq-intake-run2",
+  "spec": "evals/smoke/wordfreq",
+  "ts": "2026-11-28T11:49:43.133Z",
+  "passed": true,
+  "forge": {
+    "version": "0.1.0",
+    "milestone": "M6"
+  },
+  "agentSdk": "0.3.332",
+  "claudeCode": "2.1.332",
+  "authMode": "subscription",
+  "promptVersions": [
+    "constitution@0.0.1+prompt-reader@0.1.1",
+    "answerer@0.1.0",
+    "constitution@0.0.1+spec-analyst@0.1.1"
+  ],
+  "models": [
+    "prompt-reader: claude-opus-5-5",
+    "answerer: claude-sonnet-5-5",
+    "spec-analyst: claude-opus-5-5"
+  ],
+  "mechanisms": "defaults (all on)",
+  "agentRuns": [
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.05474459999999999
+    },
+    {
+      "role": "answerer",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.008872399999999999
+    },
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.1221086
+    },
+    {
+      "role": "answerer",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.0040613
+    },
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.145778
+    },
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.24259219999999998
+    },
+    {
+      "role": "spec-analyst",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.16488019999999998
+    }
+  ],
+  "estimatedCostUsd": 0.7430372999999999,
+  "comparedToRun1": {
+    "questions": [
+      4,
+      8
+    ],
+    "impacts": [
+      "4 detail",
+      "all scope"
+    ],
+    "assumptions": [
+      31,
+      11
+    ],
+    "requirements": [
+      22,
+      12
+    ],
+    "mustRequirements": [
+      21,
+      9
+    ],
+    "assumptionSourcedMust": [
+      7,
+      1
+    ]
+  },
+  "observations": [
+    "8 questions in 2 rounds (run 1: 4 in 1); 4 answered by judgement because answers.md does not cover them",
+    "Q5 asked about the text output layout, which interface.md leaves to the implementer"
+  ]
+}

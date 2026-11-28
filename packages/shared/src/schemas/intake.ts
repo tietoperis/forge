@@ -36,6 +36,8 @@ export const IntakeFileSchema = z.strictObject({
     }),
   ),
   assumptions: z.array(z.string()),
+  /** Questions the Engine turned into assumptions because of the question limit; always kept. */
+  deferredQuestions: z.array(z.string()).default([]),
   proposedProfile: SizeProposalSchema.optional(),
   /** Prompt Reader's session, continued through the whole intake. */
   sessionId: z.string().optional(),

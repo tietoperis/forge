@@ -1,6 +1,6 @@
 import { AnswererOutputSchema, MODEL_IDS, type Answer, type ForgeConfig, type Question, type SizeProposal } from "@forge/shared";
 import { loadEvalPrompt, type AgentRuntime } from "@forge/runtime";
-import type { IntakeIO } from "@forge/engine";
+import { UserStopRequest, type IntakeIO } from "@forge/engine";
 
 const JUDGEMENT = "Use your best judgement and state the assumption.";
 const MAX_ACTIVE_MS = 10 * 60 * 1000;
@@ -33,6 +33,7 @@ export class TerminalIO implements IntakeIO {
   private async line(prompt: string): Promise<string> {
     const line = await this.ask(prompt);
     if (line === null) throw new InputClosedError("the input ended while Forge was waiting for an answer");
+    if (line.trim() === "/stop") throw new UserStopRequest();
     return line;
   }
 
@@ -41,7 +42,7 @@ export class TerminalIO implements IntakeIO {
   }
 
   async answer(questions: readonly Question[], round: number): Promise<{ answers: Answer[]; activeMs: number }> {
-    this.write(`\nRound ${round}. Answer each question, press Enter (or "ok") to accept the suggestion, or type "decide" to let Forge decide.\n`);
+    this.write(`\nRound ${round}. Answer each question, press Enter (or "ok") to accept the suggestion, or type "decide" to let Forge decide. /stop saves and stops.\n`);
     const answers: Answer[] = [];
     let activeMs = 0;
     for (const [i, q] of questions.entries()) {

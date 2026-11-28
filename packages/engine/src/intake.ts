@@ -57,6 +57,14 @@ const MAX_REVISIONS = 3;
 const MAX_ACTIVE_MS_PER_QUESTION = 10 * 60 * 1000;
 const IMPACT_RANK = { architecture: 0, scope: 1, detail: 2 } as const;
 
+/** Thrown by an IntakeIO when the user types /stop at a question or at the spec confirmation. */
+export class UserStopRequest extends Error {
+  override name = "UserStopRequest";
+  constructor() {
+    super("stopped by the user");
+  }
+}
+
 class Stop extends Error {
   readonly outcome: Exclude<IntakeOutcome, { status: "done" }>;
   constructor(outcome: Exclude<IntakeOutcome, { status: "done" }>) {
@@ -91,7 +99,7 @@ export function specGateErrors(requirements: readonly Requirement[]): string[] {
 }
 
 function emptyIntake(): IntakeFile {
-  return { rounds: [], assumptions: [], followupsDone: false, specWritten: false, specConfirmed: false, revisions: 0 };
+  return { rounds: [], assumptions: [], deferredQuestions: [], followupsDone: false, specWritten: false, specConfirmed: false, revisions: 0 };
 }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
@@ -120,6 +128,18 @@ export async function startIntake(deps: IntakeDeps, input: { prompt: string; att
   ];
   await store.commit({ type: "intake.started", payload: { attachments: input.attachments.map((a) => a.name), restart: existing !== undefined } }, writes);
   return continueIntake(deps);
+}
+
+/**
+ * `/stop` at the prompt (SPEC ch. 5 and 13): the project moves to STOPPED and keeps the phase
+ * to resume. Returns the new state, or undefined when there is nothing to stop.
+ */
+export async function stopProject(store: StateStore, config: ForgeConfig): Promise<ProjectFile["state"] | undefined> {
+  const project = await store.read("project");
+  if (project === undefined || "resumeTo" in project.state || project.state.phase === "DONE") return undefined;
+  const state = transition(project.state, { type: "user.stop" }, { profile: project.profile.chosen ?? "S", mechanisms: config.mechanisms });
+  await store.commit({ type: "phase.changed", payload: { from: project.state, to: state, event: "user.stop" } }, [{ doc: "project", value: { ...project, state } }]);
+  return state;
 }
 
 /** Continues INTAKE and SPEC from the saved step (SPEC ch. 5 and 7, `/resume`). */
@@ -217,7 +237,8 @@ export async function continueIntake(deps: IntakeDeps): Promise<IntakeOutcome> {
           ...intake,
           sessionId: r.sessionId,
           rounds: [{ round: 1, questions: limited.questions, answers: limited.questions.length === 0 ? [] : null }],
-          assumptions: [...r.output.assumptions, ...limited.assumptions],
+          assumptions: [...new Set([...r.output.assumptions, ...limited.assumptions])],
+          deferredQuestions: limited.assumptions,
           proposedProfile: r.output.sizeProfile,
           followupsDone: limited.questions.length === 0,
         };
@@ -230,21 +251,24 @@ export async function continueIntake(deps: IntakeDeps): Promise<IntakeOutcome> {
         await attention("questions", last.questions.length, activeMs);
       } else if (!intake.followupsDone && intake.rounds.length < MAX_ROUNDS) {
         const answered = intake.rounds.flatMap((r) => r.questions.map((q) => ({ id: q.id, question: q.question, answer: r.answers?.find((a) => a.questionId === q.id)?.answer ?? q.suggestedAnswer })));
-        const r = await run("prompt-reader", "followup", `Follow-up check (round ${intake.rounds.length + 1} of at most ${MAX_ROUNDS}). The user's answers so far:\n${json(answered)}\nReturn new questions only if an answer raises one with architecture or scope impact; otherwise return an empty list.`, FollowupOutputSchema, session);
+        const r = await run("prompt-reader", "followup", `Follow-up check (round ${intake.rounds.length + 1} of at most ${MAX_ROUNDS}). The user's answers so far:\n${json(answered)}\nReturn new questions only if an answer raises one with architecture or scope impact; otherwise return an empty list. Return only assumptions you have not recorded before.`, FollowupOutputSchema, session);
         const limited = limitQuestions(r.output.questions, config.attention.maxQuestionsPerStop, nextId);
         const round = intake.rounds.length + 1;
         intake = {
           ...intake,
           sessionId: r.sessionId,
           rounds: limited.questions.length === 0 ? intake.rounds : [...intake.rounds, { round, questions: limited.questions, answers: null }],
-          assumptions: [...intake.assumptions, ...r.output.assumptions, ...limited.assumptions],
+          // A follow-up returns only new assumptions.
+          assumptions: [...new Set([...intake.assumptions, ...r.output.assumptions, ...limited.assumptions])],
+          deferredQuestions: [...intake.deferredQuestions, ...limited.assumptions],
           followupsDone: limited.questions.length === 0,
         };
         await save("intake.followup", { round, questions: limited.questions.length });
       } else if (!intake.specWritten) {
         const answers = intake.rounds.flatMap((r) => r.answers ?? []);
-        const r = await run("prompt-reader", "spec", `Step 2: write spec.md. The user's answers (a question without an answer takes your suggested answer):\n${json(answers)}\nAssumptions recorded so far:\n${json(intake.assumptions)}`, SpecOutputSchema, session);
-        intake = { ...intake, sessionId: r.sessionId, specWritten: true, proposedProfile: r.output.sizeProfile, assumptions: [...new Set([...intake.assumptions, ...r.output.assumptions])] };
+        const r = await run("prompt-reader", "spec", `Step 2: write spec.md. The user's answers (a question without an answer takes your suggested answer):\n${json(answers)}\nAssumptions recorded so far (return the complete, final list in \`assumptions\`; it replaces this one):\n${json(intake.assumptions)}`, SpecOutputSchema, session);
+        // The spec step returns the complete, final list of assumptions; it replaces the earlier ones.
+        intake = { ...intake, sessionId: r.sessionId, specWritten: true, proposedProfile: r.output.sizeProfile, assumptions: [...new Set([...r.output.assumptions, ...intake.deferredQuestions])] };
         await save("intake.spec_written", { size: r.output.sizeProfile.size }, [{ text: "spec", content: r.output.specMd.endsWith("\n") ? r.output.specMd : `${r.output.specMd}\n` }]);
       } else if (!intake.specConfirmed) {
         const spec = (await store.readText("spec")) ?? "";
@@ -258,8 +282,8 @@ export async function continueIntake(deps: IntakeDeps): Promise<IntakeOutcome> {
         if (intake.revisions >= MAX_REVISIONS) {
           throw new Stop({ status: "awaiting_user", reason: "spec_revisions", detail: `spec.md was revised ${MAX_REVISIONS} times; edit the prompt and run /intake again` });
         }
-        const r = await run("prompt-reader", "revise", `The user asks for changes to spec.md:\n<changes>\n${decision.changes}\n</changes>\nReturn the complete revised spec.`, SpecOutputSchema, session);
-        intake = { ...intake, sessionId: r.sessionId, revisions: intake.revisions + 1, proposedProfile: r.output.sizeProfile, assumptions: [...new Set([...intake.assumptions, ...r.output.assumptions])] };
+        const r = await run("prompt-reader", "revise", `The user asks for changes to spec.md:\n<changes>\n${decision.changes}\n</changes>\nReturn the complete revised spec and the complete, final list of assumptions.`, SpecOutputSchema, session);
+        intake = { ...intake, sessionId: r.sessionId, revisions: intake.revisions + 1, proposedProfile: r.output.sizeProfile, assumptions: [...new Set([...r.output.assumptions, ...intake.deferredQuestions])] };
         await save("intake.spec_revised", { revision: intake.revisions }, [{ text: "spec", content: r.output.specMd.endsWith("\n") ? r.output.specMd : `${r.output.specMd}\n` }]);
       } else {
         await move({ type: "intake.confirmed" }, [], {});
@@ -301,8 +325,9 @@ export async function continueIntake(deps: IntakeDeps): Promise<IntakeOutcome> {
     }
     return { status: "done", profile: project.profile.chosen ?? "S" };
   } catch (error) {
-    if (!(error instanceof Stop)) throw error;
-    const { outcome } = error;
+    const stop = error instanceof UserStopRequest ? new Stop({ status: "stopped" }) : error;
+    if (!(stop instanceof Stop)) throw error;
+    const { outcome } = stop;
     const event: TransitionEvent =
       outcome.status === "paused_limit" ? { type: "limit.hit" } : outcome.status === "stopped" ? { type: "user.stop" } : { type: "escalated" };
     await move(event, [], { outcome });

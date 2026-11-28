@@ -1,0 +1,159 @@
+- id: REQ-1
+  text: The project root contains an executable file named `wordfreq` (a
+    `#!/usr/bin/env python3` script or a shell wrapper) that runs on Python
+    3.11+ using only the standard library.
+  kind: constraint
+  priority: must
+  acceptance:
+    - "`./wordfreq` exists in the project root and has the executable bit set."
+    - Running `./wordfreq sample.txt` in a clean Python 3.11 environment with no
+      third-party packages installed exits 0.
+    - No imports outside the Python standard library are present.
+  source: prompt
+- id: REQ-2
+  text: The tool is invoked as `wordfreq <file> [--top N] [--format text|json]`;
+    `--top` defaults to 10 and `--format` defaults to `text`; a successful run
+    exits with status 0.
+  kind: functional
+  priority: must
+  acceptance:
+    - A file with 15 different words, run as `wordfreq f.txt`, prints exactly 10
+      entries in text format and exits 0.
+    - "`wordfreq f.txt --top 3` prints 3 entries; `wordfreq f.txt --top 12`
+      prints 12 entries."
+    - "`wordfreq f.txt --format json` prints JSON; `wordfreq f.txt --format
+      text` gives the same output as with no `--format`."
+    - Options may follow the file argument as shown in the contract, e.g.
+      `wordfreq f.txt --top 5 --format json` works.
+  source: prompt
+- id: REQ-3
+  text: A word is a maximal run of Unicode letters, with an apostrophe between two
+    letters kept inside the word; hyphens, digits, whitespace and all other
+    characters separate words.
+  kind: functional
+  priority: must
+  acceptance:
+    - '"café" counts as one word "café"; "Ärger öde" gives words "ärger" and
+      "öde".'
+    - "\"don't\" counts as one word \"don't\"."
+    - '"well-known" counts as two words "well" and "known".'
+    - '"42 cats" gives total 1 with the single word "cats"; "abc123def" gives
+      words "abc" and "def".'
+    - '"hello, world! foo.bar" gives words "hello", "world", "foo", "bar".'
+  source: answer
+- id: REQ-4
+  text: "Apostrophe and combining-mark edge cases: the typographic apostrophe ’
+    (U+2019) is treated like ' and output as '; apostrophes not between two
+    letters are dropped; combining marks following a letter stay part of the
+    word."
+  kind: functional
+  priority: should
+  acceptance:
+    - "\"don’t don't\" gives one word \"don't\" with count 2."
+    - "\"'hello'\" counts as \"hello\"; \"dogs'\" counts as \"dogs\"; \"''\"
+      alone gives total 0."
+    - A decomposed "café" counts as one word (output as "café", not normalised
+      to the precomposed form).
+  source: assumption
+- id: REQ-5
+  text: Words are counted case-insensitively by lower-casing them (Python
+    str.lower()); every word is counted, with no stop-word filtering and no
+    stemming.
+  kind: functional
+  priority: must
+  acceptance:
+    - '"The the THE" gives total 3, unique 1, top [{"word": "the", "count": 3}].'
+    - '"a and the" gives total 3 and unique 3 (stop words are counted).'
+    - '"run runs running" gives unique 3 (no stemming).'
+    - All words in the output are lower case.
+  source: prompt
+- id: REQ-6
+  text: Words are ranked by count descending, ties broken alphabetically (default
+    string order on the lower-cased word), and the list shows the first min(N,
+    unique) entries.
+  kind: functional
+  priority: must
+  acceptance:
+    - '"b a c a b a" ranks a(3), b(2), c(1).'
+    - '"pear apple fig" ranks apple(1), fig(1), pear(1).'
+    - '"d c b a" with `--top 2` shows exactly a and b; tied words past position
+      N are dropped.'
+    - A file with 3 different words and `--top 10` shows all 3 entries.
+  source: answer
+- id: REQ-7
+  text: 'With `--format json` the tool writes a single JSON object `{"total":
+    <words in file>, "unique": <different words>, "top": [{"word": "...",
+    "count": n}, ...]}` to standard output, `top` ordered as in REQ-6.'
+  kind: functional
+  priority: must
+  acceptance:
+    - 'For "The cat and the hat. The cat!" with `--format json`, stdout parses
+      to {"total": 7, "unique": 4, "top": [{"word": "the", "count": 3}, {"word":
+      "cat", "count": 2}, {"word": "and", "count": 1}, {"word": "hat", "count":
+      1}]}.'
+    - "`total` and `unique` reflect the whole file, not only the top N: same
+      input with `--top 1` gives total 7, unique 4 and a top list of length 1."
+    - stdout contains exactly one JSON value and nothing else.
+  source: prompt
+- id: REQ-8
+  text: Text output (the default, which the prompt's 'prints the top words with
+    counts' cannot be tested without) prints one line per word as `<count>
+    <word>`, count right-aligned to the widest count, most frequent first, with
+    no header or totals line.
+  kind: functional
+  priority: must
+  acceptance:
+    - For "The cat and the hat. The cat!" stdout is exactly "3 the\n2 cat\n1
+      and\n1 hat\n".
+    - With counts 10 for "a" and 2 for "b", stdout is "10 a\n 2 b\n".
+    - No header or summary line appears.
+  source: assumption
+- id: REQ-9
+  text: "An empty file, or a file containing no words, is a success: total 0,
+    unique 0 and an empty top list."
+  kind: functional
+  priority: must
+  acceptance:
+    - 'An empty file with `--format json` gives {"total": 0, "unique": 0, "top":
+      []} and exit 0.'
+    - 'A file containing "123 --- !!!" with `--format json` gives {"total": 0,
+      "unique": 0, "top": []} and exit 0.'
+    - An empty file in text format prints nothing to stdout and exits 0.
+  source: answer
+- id: REQ-10
+  text: A missing or unreadable file, or an invalid `--top` (not a positive
+    integer), exits with status 2, prints a one-line message on standard error
+    and writes nothing to standard output.
+  kind: functional
+  priority: must
+  acceptance:
+    - "`wordfreq does-not-exist.txt` exits 2, stderr is one non-empty line,
+      stdout is empty."
+    - A file without read permission (or a directory path) exits 2 with one
+      stderr line and empty stdout.
+    - "`--top 0`, `--top -1`, `--top abc` and `--top 1.5` each exit 2 with one
+      stderr line and empty stdout."
+  source: prompt
+- id: REQ-11
+  text: A file that is not valid UTF-8 is treated as unreadable (exit 2, one-line
+    stderr message, empty stdout); a leading UTF-8 BOM is ignored.
+  kind: functional
+  priority: should
+  acceptance:
+    - A file containing bytes b"abc \xff\xfe def" exits 2 with one stderr line
+      and empty stdout.
+    - 'A file containing b"\xef\xbb\xbfhello hello" gives top [{"word": "hello",
+      "count": 2}], total 2.'
+  source: assumption
+- id: REQ-12
+  text: All other usage errors (unknown option, invalid `--format` value, missing
+    or extra file argument) exit with status 2, print a one-line message on
+    standard error and write nothing to standard output.
+  kind: functional
+  priority: should
+  acceptance:
+    - "`wordfreq f.txt --format xml` exits 2, one stderr line, empty stdout."
+    - "`wordfreq f.txt --bogus` exits 2, one stderr line, empty stdout."
+    - "`wordfreq` (no file) and `wordfreq a.txt b.txt` each exit 2, one stderr
+      line, empty stdout."
+  source: assumption

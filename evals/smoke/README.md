@@ -25,3 +25,4 @@ Tulokset tallennetaan `results/`-hakemistoon.
 | Tulos | Virstanpylväs | Tila |
 | --- | --- | --- |
 | `results/m6-wordfreq-intake-2026-11-28/` | M6 (intake ja SPEC) | läpi: 22 vaatimusta, profiili S |
+| `results/m6-wordfreq-intake-2026-11-28-run2/` | M6, promptit 0.1.1 | läpi: 12 vaatimusta (9 must), 11 oletusta, 8 kysymystä, kaikki `scope` |

@@ -38,6 +38,30 @@ describe("parseIntakeArgs", () => {
   });
 });
 
+describe("/stop in the CLI", () => {
+  it("typed at a question stops and saves the phase", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "forge-cli-stop-"));
+    try {
+      await writeFile(join(dir, "prompt.md"), "A word frequency CLI.\n");
+      const { id: _id, ...draft } = question;
+      const runtime = new ScriptedRuntime([{ role: "prompt-reader", returns: ok({ questions: [draft], assumptions: [], sizeProfile: { size: "S", rationale: "cli" } }) }]);
+      const ctx = await openProject(dir, { runtime, isolation: null });
+      const input = new PassThrough();
+      const output = new PassThrough();
+      let text = "";
+      output.on("data", (c: Buffer) => (text += c.toString()));
+      input.end(["/intake", "/stop", "/status", "/stop", "/quit", ""].join("\n"));
+      await runRepl(ctx, { input, output });
+      await ctx.close();
+      expect(text).toMatch(/Stopped\. Continue with \/resume\./);
+      expect(text).toMatch(/phase: STOPPED \(resumes INTAKE\)/);
+      expect(text).toMatch(/Nothing to stop\./);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("interactive session", () => {
   it("runs /intake with typed answers, then /status and /budget", async () => {
     const dir = await mkdtemp(join(tmpdir(), "forge-cli-"));
