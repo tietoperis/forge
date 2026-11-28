@@ -66,3 +66,16 @@
   - Peruste: savuajossa 7 oletuksesta tullutta vaatimusta oli `must`-tasolla, myös käytöksiä, joita kukaan ei pyytänyt (kaareva heittomerkki, BOM, koodipistejärjestys). Hyväksymistestit olisivat sitoneet buildin niihin.
 - Ennallaan: `constitution` 0.0.1 ja `eval/answerer` 0.1.0.
 - Engine-korjaus samassa yhteydessä: spec-vaiheen oletuslista korvaa aiemmat, eikä sitä enää liitetä niiden perään.
+
+## 0.1.2 (2026-11-28, v0.1 M6:n savuajon 2 jälkeen)
+
+**Syy: M6:n savuajo 2** (`evals/smoke/results/m6-wordfreq-intake-2026-11-28-run2/`).
+
+- `prompt-reader` 0.1.2:
+  - **Kysytään vain se, minkä tyypillinen käyttäjä huomaa normaalissa käytössä.** Harvinaiset reunatapaukset (epätavalliset koodaukset, merkkien typografiset muunnelmat, ääripäiden koot, virheellinen syöte, jota kukaan ei maininnut) kirjataan oletuksiksi.
+  - **Liitteen toteuttajalle jättämä valinta** ("layout is up to you") on ratkaistu, eikä siitä kysytä.
+  - **0.0.3:n sääntö** syötteen hyväksymisestä rajattiin syötteeseen, jota tuote todennäköisesti saa.
+  - **Jatkokysymyksiin sovelletaan samaa rajausta.**
+  - Peruste: savuajossa 2 kysymyksiä oli 8, eli kaksi kertaa enemmän kuin ajossa 1. Näistä 4 vastattiin harkinnalla, koska vastaustiedosto ei kattanut niitä. Q5 koski asiaa, jonka `interface.md` jättää toteuttajalle, ja Q4 (UTF-8) ja Q8 (kaareva heittomerkki) olivat harvinaisia reunatapauksia (SPEC periaate 9, käyttäjän huomio).
+  - K4:n osan 1 havainto, joka on 0.0.3:n säännön peruste (syötteen muodon oletus oli väärä), koski tavallista syötettä, joten rajaus ei kumoa sitä.
+- Ennallaan: `spec-analyst` 0.1.1, `constitution` 0.0.1 ja `eval/answerer` 0.1.0.
