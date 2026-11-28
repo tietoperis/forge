@@ -52,3 +52,17 @@
   - Kirjoittaa vaatimukset (sama kenttäkuvaus kuin `prompt-reader` 0.0.3:ssa) ja kriteerit (rajoitteet ja SPEC luvun 8 ulottuvuudet).
   - Palauttaa lisäksi laajuustiedot, joista Engine laskee perustason (SPEC luku 9).
 - `eval/answerer` 0.1.0: siirretty tiedostosta `thin/agents/answerer.md` (0.0.1). Lähteiden nimet ovat nyt `answers_file` ja `judgement`. Muuten sisältö on ennallaan.
+
+## 0.1.1 (2026-11-28, v0.1 M6:n savuajon jälkeen)
+
+**Syy: M6:n savuajo 1** (`evals/smoke/results/m6-wordfreq-intake-2026-11-28/`). Savuajot eivät käytä piilotettuja testisarjoja, joten niiden tulosten perusteella saa muuttaa promptteja (CLAUDE.md, eval-säännöt). Sessio ei lukenut piilotettuja testisarjoja eikä holdout-speksiä.
+
+- `prompt-reader` 0.1.1:
+  - **Vaikutusluokat määriteltiin** (`architecture`: rakenne; `scope`: mitä rakennetaan tai mitä käyttäjä näkee, myös syötteen hyväksyminen; `detail`: ei näy käyttäjälle). Peruste: savuajossa kaikki 4 kysymystä luokiteltiin `detail`-tasolle, vaikka ne ratkaisivat sanan määritelmän, järjestyksen ja virhekäytöksen. Engine muuttaa yli 7 kysymyksen ylimenevät, vaikutukseltaan pienimmät kysymykset oletuksiksi, joten väärä luokka voisi hiljaa poistaa tärkeän kysymyksen. Luokat ilman määritelmiä periytyivät versiosta 0.0.3.
+  - **Spec-vaihe palauttaa lopullisen oletuslistan,** joka korvaa aiemmat. Jatkokysymystarkistus palauttaa vain uudet oletukset. Vastaus ei ole oletus, eikä käytöstä keksitä avoimen kysymyksen ratkaisemisen ulkopuolelta. Peruste: savuajossa 31 oletusta, kun erillisiä oli noin 11. Sama oletus toistui kolmessa muotoilussa, ja osa toisti vastauksia.
+- `spec-analyst` 0.1.1:
+  - **Pienin kattava joukko:** yksi vaatimus havaittavaa käyttäytymistä kohti, ja saman käyttäytymisen ehdot kirjataan hyväksymisehdoiksi.
+  - **Prioriteetti seuraa lähdettä:** prompti, vastaus ja liitteen rajapinta ovat `must`; oletus on enintään `should`, paitsi jos `must`-vaatimusta ei voi testata ilman sitä. Käyttäjälle näkymättömät oletukset (resurssirajat, epätodennäköiset koodaukset) eivät ole vaatimuksia.
+  - Peruste: savuajossa 7 oletuksesta tullutta vaatimusta oli `must`-tasolla, myös käytöksiä, joita kukaan ei pyytänyt (kaareva heittomerkki, BOM, koodipistejärjestys). Hyväksymistestit olisivat sitoneet buildin niihin.
+- Ennallaan: `constitution` 0.0.1 ja `eval/answerer` 0.1.0.
+- Engine-korjaus samassa yhteydessä: spec-vaiheen oletuslista korvaa aiemmat, eikä sitä enää liitetä niiden perään.

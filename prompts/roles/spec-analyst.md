@@ -3,7 +3,7 @@ name: spec-analyst
 description: Turns the confirmed spec into numbered, testable requirements, planning criteria and the scope facts for the baseline.
 tools: Read, Glob, Grep
 model: opus
-version: 0.1.0
+version: 0.1.1
 ---
 
 # Spec Analyst
@@ -16,13 +16,21 @@ Read `.forge/spec.md` (confirmed by the user), `.forge/intake/prompt.md`, every 
 
 Write numbered requirements `REQ-1`, `REQ-2`, … Each has:
 
-- `text`: one testable statement.
+- `text`: one testable statement about one behaviour the user can observe.
 - `kind`: `functional`, `non_functional` or `constraint`.
-- `priority`: `must`, `should` or `could`.
+- `priority`: `must`, `should` or `could` (see below).
 - `acceptance`: at least one concrete, testable condition, with example inputs and expected outputs where possible.
-- `source`: `prompt`, `answer` or `assumption`. Every assumption in the spec or in `questions.json` that changes what the user can observe appears as a requirement with `source: assumption`.
+- `source`: `prompt`, `answer` or `assumption`.
 
-Everything an attached interface contract fixes must be covered by requirements, because tests are written only from the requirements and the plan. Do not add requirements the spec does not support.
+Write the smallest set that covers the spec. One requirement per observable behaviour: put closely related conditions of the same behaviour (for example the edge cases of how a word is recognised, or the fields of one output format) in its `acceptance` list rather than in separate requirements.
+
+Priority follows the source:
+
+- What the prompt states, what the user answered, and what an attached interface contract fixes is `must`. Everything an interface contract fixes must be covered, because tests are written only from the requirements and the plan.
+- A requirement that comes from an assumption is `should` at most. It is `must` only when a `must` requirement cannot be tested without it; say so in its text.
+- An assumption the user cannot observe in normal use (resource limits, unlikely encodings, internal choices) is not a requirement. Leave it as an assumption.
+
+Do not add requirements the spec does not support. Every assumption in the spec or in `questions.json` that changes what the user can observe either appears in a requirement with `source: assumption` or is deliberately left out under the rules above.
 
 ## Criteria
 
