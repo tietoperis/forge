@@ -4,8 +4,79 @@
 
 - **Versio:** v0.1 (ydin)
 - **Valmiit virstanpylväät:** v0.0 (K1–K4); v0.1: M1–M4 (2026-11-27) sekä M5 ja M6 (2026-11-28).
-- **Seuraavaksi:** v0.1 M7: kevyt suunnitelma, APPROVE-yhteenveto, hyväksymistestit, peräkkäinen build, Gate Runner ja portit, loppureview ja loppuraportti (SPEC luku 18).
+- **Seuraavaksi:** v0.1 M7: kevyt suunnitelma, APPROVE-yhteenveto, hyväksymistestit, peräkkäinen build, Gate Runner ja portit, loppureview ja loppuraportti (SPEC luku 18). Suunnitelma on hyväksytty 2026-12-24, ks. seuraava luku. Koodia ei ole vielä kirjoitettu.
 - **Suunnitelma:** SPEC v1.2 (2026-11-27) ja jokaisen virstanpylvään M1–M6 alussa hyväksytyt tarkennukset (luku 20, "Tarkennukset v0.1:n M1:n alussa" … "M6:n alussa"). Dynaaminen orkestrointi ja samanaikaiset agentit tulevat v0.2–v0.3:ssa. Täysi eval ajetaan vain tarkistuspisteissä v0.3:n ja v0.5:n lopussa, ja versioiden välillä ajetaan savuajot.
+
+## v0.1 M7: lähtötilanne ja suunnitelma (hyväksytty 2026-12-24, toteutus aloittamatta)
+
+Koodia ei ole vielä kirjoitettu. Uusi sessio jatkaa tästä: vie hyväksytyt kohdat ensin `docs/SPEC.md`:hen (luku 20, "Tarkennukset v0.1:n M7:n alussa") ja toteuta sitten osat 1 ja 2.
+
+**Tarkistettu lähtötila (2026-12-24)**
+
+- `pnpm test` 589 testiä läpi, typecheck ja lint koodi 0. Docker toimii ja `~/.forge/oauth_token` on olemassa.
+- v0.0 ja v0.1:n M1–M6 on yhdistetty `main`-haaraan (GitHubin pull request 1, 2026-12-24), ja vanhat haarat on poistettu. M7 tehdään `main`-haarasta luodussa haarassa `v0.1-m7`.
+- **GitHub-repositorio on julkinen** (käyttäjä vahvisti 2026-12-24). Koko historiasta haettiin tunnettuja token- ja avainmuotoja sekä paikallista OAuth-tokenia: ei osumia. Myös `evals/hidden/` on julkinen. Käyttäjä päätti pitää repositorion julkisena (CV ja työhakemukset): nykyiset testisarjat jäävät tänne julkaistuina, ja tarkistuspiste 1 käyttää kahta uutta speksiä, jotka testisarjoineen pidetään yksityisessä repositoriossa (SPEC luvut 14 ja 18). Yksityistä repositoriota ei ole vielä luotu; se tarvitaan ennen v0.3:n speksien kirjoittamista.
+- Kontin kuva `forge:0.1.0` ei päivity itsestään koodin muuttuessa. Aja koodimuutosten jälkeen `FORGE_REBUILD=1 bin/forge doctor` ennen savuajoa.
+- M6:n savuajon 3 tulos (`evals/smoke/results/m6-wordfreq-intake-2026-11-28-run3/`) on tilassa PLAN ja käy suunnitteluvaiheen syötteeksi.
+
+**Mitä on jo valmiina M7:ää varten**
+
+- `runPlan` (`packages/engine/src/engine.ts`): yritykset, sessiot, budjetti ja eristys. Porttien liitoskohdat ovat `afterItem` ja `runEngineItem`, ja pyynnöt rakentaa `requestFor`.
+- `baselinePlan`, `transition` ja `phaseOf` ovat valmiina ja testattuina.
+- Ohut versio (`thin/run.mjs`, `thin/lib/gates.mjs`, `thin/lib/report.mjs`, `thin/schemas/`) on toimiva malli suunnittelulle, porteille ja raportille.
+
+**Havainnot, jotka M7:n pitää ratkaista**
+
+| # | Havainto | Näyttö | Ehdotettu ratkaisu |
+| --- | --- | --- | --- |
+| 1 | Suunnitelman koneluettavalle osalle (portit, testihakemistot, päätökset, riskit), testien ja vaatimusten vastaavuudelle ja loppuraportille ei ole paikkaa `.forge/`-rakenteessa | SPEC luku 4; luku 11 sanoo `plan.md`: `gates:` | Uudet tiedostot `plan.json`, `tests.json` ja `report.md`; portit luetaan `plan.json`:sta |
+| 2 | Roolipromptit viittaavat tiedostoihin `requirements.json` ja `plan.json`, mutta Engine kirjoittaa `requirements.yaml`:n. Architectin prompti ei pyydä `interfacesTouched`-kenttää, joka on pakollinen `Task`-skeemassa | `prompts/roles/{architect,critic,test-author,reviewer}.md` | Promptit 0.1.0: viittaukset ja puuttuva kenttä, ei laadun viritystä |
+| 3 | Testihakemistoja ei suojata: `testPaths` on kiinteästi tyhjä | `apps/cli/src/context.ts`: `createToolGuard([])` ja `createIsolation({ testPaths: [] })` | Testihakemistot luetaan hyväksytystä `plan.json`:sta ennen buildia |
+| 4 | Portit ajavat agentin kirjoittamaa koodia. Engine on kontissa root, ja sen ympäristössä on `CLAUDE_CODE_OAUTH_TOKEN` | `bin/forge` (`-e CLAUDE_CODE_OAUTH_TOKEN`); ohut versio välitti portille koko ympäristön | Gate Runner ajaa komennot agenttikäyttäjänä ilman tokenia ja API-avaimia |
+| 5 | Testien ajaminen luo `__pycache__`-tiedostoja, jotka diff-tarkistus tulkitsee kielletyksi kirjoitukseksi. Reviewerin ja Implementerin ajo hylättäisiin aiheetta | Todennettu kontissa `forge:0.1.0`: `git status` näyttää `tests/__pycache__/*.pyc`. macOS-koneella ilmiö ei näy, koska siellä on `PYTHONDONTWRITEBYTECODE=1` | Engine kirjoittaa kiinteän listan (`__pycache__/`, `*.pyc`, `.pytest_cache/`, `node_modules/`, `.venv/`) tiedostoon `.git/info/exclude`; projektin omaan `.gitignore`-tiedostoon ei kosketa |
+| 6 | Agenttikäyttäjä ei voi ajaa `git diff` -komentoa, jota Reviewer tarvitsee | Todennettu kontissa: "Not a git repository", kun repositorion omistaa root | Kontin kuvaan `git config --system safe.directory /project` |
+| 7 | Liput `testFirst` ja `reviewer` eivät vaikuta perustason työsuunnitelmaan | `packages/engine/src/baseline.ts`: `baselinePlan` lukee vain `sessionContinuity`-lipun | Lippu pois jättää työyksikön pois; ilman `testFirst`-lippua hyväksymis- ja jäljitettävyysporttia ei ajeta |
+| 8 | `/resume` ei voi jatkaa epäonnistuneesta työyksiköstä: `failed` jää graafiin ja ajo päättyy tilaan `stuck`. `runPlan` ei myöskään päivitä projektin tilaa | `runPlan` palauttaa jonoon vain tilat `running` ja `ready` | `/resume` palauttaa `failed`-yksikön tilaan `pending` uusin yrityksin; projektin tila johdetaan `phaseOf`-funktiolla |
+
+**Hyväksytyt päätökset (2026-12-24)**
+
+1. **SPEC-muutokset** havainnoista 1, 4, 5, 6 ja 7 yllä olevan taulukon mukaan.
+2. **Hyväksymisportti ilman IMPROVE-silmukkaa.** v0.1:ssä ei ole IMPROVEa, joten vasta VERIFYssä punaiseksi menevää hyväksymistestiä ei korjaisi kukaan. Suositus: `acceptance` ajetaan myös viimeisen toteutustehtävän porttina, jolloin Implementer korjaa sen samassa sessiossa (`maxAttempts` 3). Jos portti jää punaiseksi, ajo pysähtyy tilaan `AWAITING_USER`.
+3. **Poikkeamat.** `minor` kirjataan. Muut lajit, myös testivirheväite, pysäyttävät ajon käyttäjälle. Käsittely agenteilla tulee myöhemmin (luku 10).
+4. **Reviewerin `critical`- ja `high`-löydökset.** Projekti päätyy DONE-tilaan, mutta raportin ensimmäinen rivi kertoo avoimien löydösten määrän. Peruste: luku 18, "löydökset loppuraporttiin".
+5. **Promptimuutos 0.1.0** ilman virhelokiperustetta, kuten M6:ssa. Peruste on SPECin rakenne (havainto 2).
+6. **Ei-interaktiivinen hyväksyntä savuajoihin:** `forge plan` ja `forge approve --yes`. Hyväksyntä on oma komentonsa ja kirjataan lokiin, joten APPROVEa ei ohiteta.
+
+**Toteutus**
+
+- **Osa 1, suunnitelma ja APPROVE:**
+  - `packages/shared/src/schemas/`: tulosskeemat Architectille, Criticille, Test Authorille, Implementerille ja Reviewerille sekä `plan.json` ja `tests.json`.
+  - `packages/state`: uudet dokumentit.
+  - `packages/engine/src/plan.ts`: Architect → Critic → yksi päivitys, deterministinen suunnitelman tarkistus (jokainen `must` katettu, riippuvuudet, `allowedPaths` ei osu testihakemistoihin, hyväksymisportti on olemassa), ADR:t, `tasks.json`, perustason uudelleenlaskenta ja `workplan.json`.
+  - `packages/engine/src/approve.ts`: yhden näytön yhteenveto, hyväksyntä ja muutospyyntö.
+  - Intaken agenttiajofunktio (`run` tiedostossa `intake.ts`) siirretään yhteiseksi.
+- **Osa 2, build ja raportti:**
+  - `gates.ts`: Gate Runner, aikaraja ja jäljitettävyysportti.
+  - `build.ts`: `requestFor`, `afterItem`, `runEngineItem`, tilasiirtymät ja viimeinen checkpoint.
+  - `report.ts`: `report.md` ja Mikä löysi minkä -taulukko.
+- **CLI:** `/plan`, `/approve`, `/build` sekä laajennettu `/resume` ja `/status`.
+- **Rekisteri:** `evals/mechanisms.md`: havainnot 4 ja 5.
+- **Testit:**
+  - Yksikkötestit: suunnitelman tarkistus, Gate Runner (myös: token ei näy portille), jäljitettävyys, raportti ja liput.
+  - `ScriptedRuntime`-skenaariot: koko kulku, muutospyyntö APPROVEssa, punainen portti ja korjaus samassa sessiossa, loppuneet yritykset ja `/resume`, rajavirhe, testivirheväite, testihakemistoon kirjoitus estyy.
+
+**Savuajot (hyväksytty):** enintään 4 `wordfreq`-ajoa. Yksi ajaa vain suunnittelun M6:n ajon 3 tilasta (2–3 agenttiajoa), ja enintään kolme ajaa koko kulun (noin 10–13 agenttiajoa kukin, jos uusintayrityksiä ei tule). DoD: `check.sh` läpi, tila DONE ja `report.md` syntyy.
+
+**Tokenin suojaus (hyväksytty 2026-12-24)**
+
+1. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` jokaiseen agenttiajoon. Asetus poistaa tunnukset agentin komentojen ympäristöstä.
+2. Portit ajetaan agenttikäyttäjänä ilman tokenia (havainto 4).
+3. Kontissa testataan valetokenilla, ettei agentin shell-komento löydä sitä ympäristöstään eikä `/proc`-hakemiston kautta. Tähän saa käyttää enintään 2 Haiku-kutsua savuajojen lisäksi.
+4. Jos `/proc`-reitti on auki, se kirjataan tähän ja korjaus tuodaan käyttäjän päätettäväksi.
+
+Välityspalvelin, joka pitäisi tokenin kokonaan poissa agentin prosesseista, hylättiin liian raskaana. Kontista on vapaa pääsy verkkoon v0.4:ään asti (todennettu: `example.com` vastaa oletusverkossa).
+
+**Rajaus:** ei IMPROVE-silmukkaa, testien epäonnistumisen tarkistusta ennen toteutusta, worktreetä eikä siirtomuistioita (v0.2).
 
 ## v0.1 M6: rivipohjainen CLI, INTAKE ja SPEC (valmis 2026-11-28)
 
@@ -16,7 +87,7 @@
 | INTAKE kokoprofiilin ehdotuksineen ja SPEC | täyttyi | `tests/scenarios/intake.test.ts` (`ScriptedRuntime`, oikea `StateStore` ja git), skenaariot: (1) koko kulku, jossa Prompt Readerilla on yksi sessio ja Spec Analyst aloittaa uuden, kysymykset numeroidaan kierrosten yli vaikutusjärjestyksessä, vastausten lähteet ja huomiobudjetti kirjataan, profiili valitaan; (2) 7 kysymyksen raja, jossa ylimääräiset muuttuvat oletuksiksi; (3) enintään 3 kierrosta; (4) spec-korjaus ja raja 3 korjausta; (5) SPEC-portti yritetään kerran uudelleen ja pysähtyy sitten; (6) `intake.maxAgentRuns`; (7) rajavirhe ja `/resume` samasta kohdasta samalla sessiolla; (8) Ctrl-C johtaa tilaan STOPPED; (9) `/intake` APPROVEn jälkeen hylätään; (10) profiili siirretään yhden askeleen päähän perustasosta; (11) lukevan roolin kirjoitus perutaan. `intake-units.test.ts`: `limitQuestions`, `specGateErrors`, `chooseProfile` |
 | `pnpm test`, `pnpm typecheck`, `pnpm lint` | läpi | `pnpm test`: 26 testitiedostoa, 582 testiä, tyyppivirheitä 0; typecheck ja lint päättyvät koodiin 0 |
 
-**Savuajot:** hyväksytty enintään 3, käytetty 1. Agenttiajot: Prompt Reader 3 (Opus 5.5), käyttäjäsimulaattori 1 (Sonnet 5.5) ja Spec Analyst 1 (Opus 5.5). Arvioitu hinta on noin 0,72 USD; tilauksella summa kuluttaa käyttörajoja eikä sitä laskuteta. Promptiversiot: `constitution@0.0.1`, `prompt-reader@0.1.0`, `spec-analyst@0.1.0` ja `answerer@0.1.0`.
+**Savuajo 1** (hyväksytty enintään 3; kaikki kolme on sittemmin käytetty, ks. alla). Agenttiajot: Prompt Reader 3 (Opus 5.5), käyttäjäsimulaattori 1 (Sonnet 5.5) ja Spec Analyst 1 (Opus 5.5). Arvioitu hinta on noin 0,72 USD; tilauksella summa kuluttaa käyttörajoja eikä sitä laskuteta. Promptiversiot: `constitution@0.0.1`, `prompt-reader@0.1.0`, `spec-analyst@0.1.0` ja `answerer@0.1.0`.
 
 **Tiedostot**
 
@@ -92,7 +163,7 @@ Ajon 3 kysymykset (sanan määritelmä, tasatilanteiden järjestys, täytesanat)
 
 **Avoimet asiat M6:n jälkeen**
 
-- **`/stop` ja `/pause` komentoina:** v0.1:ssä ajo pysäytetään Ctrl-C:llä, koska rivipohjainen CLI ei lue komentoja agenttiajon aikana. Taustalla ajettava Engine tulee v0.6:ssa.
+- **`/stop` agenttiajon aikana ja `/pause`:** `/stop` toimii kehotteissa (lisätty savuajon 1 jälkeen), mutta käynnissä oleva agenttiajo pysäytetään Ctrl-C:llä, koska rivipohjainen CLI ei lue komentoja ajon aikana. Taustalla ajettava Engine ja `/pause` tulevat v0.6:ssa.
 - **APPROVE-vaiheen profiilin vahvistus** ja `/plan` tulevat M7:ssä.
 
 ## v0.1 M5: eristys ja polkurajat (valmis 2026-11-28)

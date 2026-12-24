@@ -39,6 +39,8 @@ v0.0 ei sisällä TypeScript-monorepoa eikä Engineä. Sen tuotokset ovat:
 ## Eval-säännöt (kaikki versiot)
 
 - Piilotettu testisarja on ensisijainen mittari. Vertailtava haara (tavallinen Claude Code, ohut versio tai Forge) ei saa koskaan nähdä `evals/hidden/`-hakemistoa: sitä ei anneta syötteeksi, ei liitetä konttiin eikä kopioida ajohakemistoon. Pisteytys ajetaan erikseen ajon jälkeen.
+- Tämä repositorio on julkinen. Älä koskaan lisää tänne uutta piilotettua testisarjaa tai tarkistuspisteen speksiä, älä edes väliaikaisesti: git-historia säilyttää ne. Ne kuuluvat yksityiseen repositorioon (SPEC luku 14). Nykyiset `evals/hidden/`-sarjat katsotaan julkaistuiksi, eikä niitä käytetä tarkistuspisteissä. Tuloksista julkaistaan vain yhteenvedot ilman testien nimiä, syötteitä tai odotettuja arvoja.
+- Eval-sääntöjen `evals/hidden/`-rajoitukset koskevat myös yksityisen repositorion testisarjoja ja speksejä.
 - Kolme haaraa: (A) tavallinen Claude Code alkuperäisellä promptilla, (B) tavallinen Claude Code hyväksytyllä `spec.md`:llä, (C) ohut versio tai Forge.
 - Tarkistuspisteen evalissa vähintään 3 toistoa haaraa ja speksiä kohti. Raportoi mediaani ja vaihteluväli. Ero, joka on pienempi kuin haaran oma vaihteluväli, ei ole tulos, äläkä raportoi sitä voittona.
 - Älä muuta piilotettua testisarjaa sen jälkeen, kun ensimmäinen vertailuajo on tehty, ilman käyttäjän hyväksyntää. Muutos mitätöi aiemmat tulokset.
