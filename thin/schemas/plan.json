@@ -1,0 +1,173 @@
+{
+  "type": "object",
+  "properties": {
+    "planMd": {
+      "type": "string"
+    },
+    "conventionsMd": {
+      "type": "string"
+    },
+    "stack": {
+      "type": "string"
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "choice": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "topic",
+          "choice",
+          "rationale",
+          "rejected"
+        ]
+      }
+    },
+    "testDirs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "sharedPaths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gates": {
+      "type": "object",
+      "properties": {
+        "setup": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        },
+        "typecheck": {
+          "type": "string"
+        },
+        "lint": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "acceptance": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "acceptance"
+      ]
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "requirementIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowedPaths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "group": {
+            "type": "string"
+          },
+          "acceptance": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "goal",
+          "requirementIds",
+          "dependsOn",
+          "allowedPaths",
+          "group",
+          "acceptance"
+        ]
+      },
+      "minItems": 1
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rejectedFindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ]
+      }
+    }
+  },
+  "required": [
+    "planMd",
+    "conventionsMd",
+    "stack",
+    "decisions",
+    "testDirs",
+    "sharedPaths",
+    "gates",
+    "tasks",
+    "risks"
+  ]
+}

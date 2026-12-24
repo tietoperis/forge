@@ -1,0 +1,87 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-30",
+      "REQ-1"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "The test convention in conventionsMd breaks the CLI tests it describes. It says to run `[sys.executable, \"banksummary\", ...]` with `cwd` set to the temp dir for default-config tests. With that cwd, the relative path `banksummary` does not exist, so every default-config CLI test (REQ-4, REQ-18, REQ-19) would fail with 'can't open file'. T-4's unit gate would then fail until the implementer works out why.",
+    "suggestion": "Change the convention to resolve the launcher to an absolute path, for example `ROOT = Path(__file__).resolve().parent.parent; BIN = str(ROOT / 'banksummary')`, and always run `[BIN, ...]` (or `[sys.executable, BIN, ...]`). At least one test should run `BIN` directly so the shebang and exec bit are exercised.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-30"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "The environment has Python 3.11.2. On 3.11, `python3 -m unittest discover` exits 0 with 'Ran 0 tests' when it finds no tests. If acceptance_tests/ (or unit_tests/) is empty, or the files are misnamed or lack TestCase classes, the acceptance and unit gates pass without testing anything. The risk note claims the opposite (exit 5), but that only applies to 3.12+, not to this environment.",
+    "suggestion": "Make the gates fail when no tests run, for example `python3 -m unittest discover -s acceptance_tests -p 'test_*.py' 2>&1 | tee /tmp/ut.log; test ${PIPESTATUS[0]} -eq 0 && ! grep -q '^Ran 0 tests' /tmp/ut.log` (run in bash), or a small `python3 -c` wrapper that loads the suite and exits 1 if `suite.countTestCases()==0` or the result is not successful. Correct the risk note.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-6",
+      "REQ-27",
+      "REQ-29"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "`json.dumps(..., ensure_ascii=False)` and the text output write raw non-ASCII characters (descriptions do not appear, but category names like 'Café' and reasons with '€' do) to stdout. Under a non-UTF-8 locale this raises UnicodeEncodeError, the run ends with a traceback and exit 1, and stdout may be partly written.",
+    "suggestion": "Use the default `ensure_ascii=True` for JSON (still valid and identical after json.loads), and/or call `sys.stdout.reconfigure(encoding='utf-8')` (and the same for stderr with errors='backslashreplace') at the start of `cli.main`.",
+    "criticId": "F-3"
+  },
+  {
+    "id": "F-4",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-11"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "plan.md contradicts itself on dates. It lists the regexes with `\\d{4}`/`\\d{2}`, then says to use `[0-9]` because `\\d` matches Unicode digits. An implementer who copies the listed regexes would accept, for example, Arabic-Indic digits.",
+    "suggestion": "Write the regexes with `[0-9]` directly and use `re.fullmatch` instead of `^...$`, because `$` also matches before a trailing newline. Do the same for the amount regex.",
+    "criticId": "F-4"
+  },
+  {
+    "id": "F-5",
+    "status": "open",
+    "requirementIds": [],
+    "mechanism": "gate.acceptance",
+    "source": "gate",
+    "severity": "high",
+    "phase": "VERIFY",
+    "description": "acceptance failed in VERIFY round 0: Ran 50 tests in 2.454s | FAILED (failures=2) | tests found: 50"
+  },
+  {
+    "id": "F-6",
+    "status": "open",
+    "requirementIds": [],
+    "mechanism": "gate.acceptance",
+    "source": "gate",
+    "severity": "high",
+    "phase": "VERIFY",
+    "description": "acceptance failed in VERIFY round 1: Ran 50 tests in 2.388s | FAILED (failures=2) | tests found: 50"
+  },
+  {
+    "id": "F-7",
+    "status": "open",
+    "requirementIds": [],
+    "mechanism": "gate.acceptance",
+    "source": "gate",
+    "severity": "high",
+    "phase": "VERIFY",
+    "description": "acceptance failed in VERIFY round 2: Ran 50 tests in 2.362s | FAILED (failures=2) | tests found: 50"
+  }
+]

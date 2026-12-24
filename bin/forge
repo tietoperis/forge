@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# forge: starts the Forge container for the current folder and runs the Forge CLI in it
+# (SPEC ch. 12, "Käynnistys"). The container stays in the background for the next call.
+set -euo pipefail
+
+FORGE_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+IMAGE="${FORGE_IMAGE:-forge:0.1.0}"
+
+if ! docker info >/dev/null 2>&1; then
+  echo "forge: Docker is not running. Start Docker Desktop (or the Docker daemon) and try again." >&2
+  exit 1
+fi
+
+if [[ "${FORGE_REBUILD:-}" == "1" ]] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "forge: building image $IMAGE ..." >&2
+  docker build -q -t "$IMAGE" -f "$FORGE_HOME/devcontainer/Dockerfile" "$FORGE_HOME" >/dev/null
+fi
+
+PROJECT="$(pwd -P)"
+HASH="$( (printf '%s' "$PROJECT" | shasum -a 256 2>/dev/null || printf '%s' "$PROJECT" | sha256sum) | cut -c1-12)"
+NAME="forge-$HASH"
+
+# The subscription token from `claude setup-token`. It is passed through the environment, never
+# on the command line.
+if [[ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" && -f "$HOME/.forge/oauth_token" ]]; then
+  CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' < "$HOME/.forge/oauth_token")"
+fi
+export CLAUDE_CODE_OAUTH_TOKEN="${CLAUDE_CODE_OAUTH_TOKEN:-}"
+
+image_id="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
+container_image="$(docker inspect -f '{{.Image}}' "$NAME" 2>/dev/null || true)"
+if [[ -n "$container_image" && ( "$container_image" != "$image_id" || "${FORGE_RECREATE:-}" == "1" ) ]]; then
+  docker rm -f "$NAME" >/dev/null
+  container_image=""
+fi
+
+if [[ -z "$container_image" ]]; then
+  docker run -d --name "$NAME" --init \
+    --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --cap-add KILL \
+    --security-opt no-new-privileges \
+    -v "$PROJECT":/project \
+    -v "forge-agent-home-$HASH":/home/agent \
+    -e CLAUDE_CODE_OAUTH_TOKEN \
+    --label forge.project="$PROJECT" \
+    -w /project "$IMAGE" >/dev/null
+elif [[ "$(docker inspect -f '{{.State.Running}}' "$NAME")" != "true" ]]; then
+  docker start "$NAME" >/dev/null
+fi
+
+tty=()
+[[ -t 0 && -t 1 ]] && tty=(-t)
+exec docker exec -i ${tty[@]+"${tty[@]}"} -w /project "$NAME" forge "$@"

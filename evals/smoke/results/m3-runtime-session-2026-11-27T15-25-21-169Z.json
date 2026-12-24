@@ -1,0 +1,85 @@
+{
+  "smoke": "m3-runtime-session",
+  "ts": "2026-11-27T15:25:21.169Z",
+  "passed": true,
+  "checks": {
+    "call1SchemaValid": true,
+    "call1Word": true,
+    "call2SchemaValid": true,
+    "sameSession": true,
+    "call2RecalledWord": true
+  },
+  "forge": {
+    "version": "0.1.0",
+    "milestone": "M3"
+  },
+  "model": "claude-haiku-5-5",
+  "sdk": "0.3.332",
+  "claudeCode": "2.1.332",
+  "authMode": "subscription",
+  "mechanisms": "n/a (runtime component smoke)",
+  "promptVersions": {
+    "smoke": "smoke-m3@1"
+  },
+  "calls": [
+    {
+      "ok": true,
+      "output": {
+        "word": "tangerine-47",
+        "remembered": true
+      },
+      "sessionId": "4d5c1a68-8ebb-43b0-a51a-c9bafc148215",
+      "contextUsed": 0.001518,
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 79,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 1516,
+        "costUsd": 0.0003429,
+        "numTurns": 2,
+        "durationMs": 1306,
+        "byModel": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 79,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 1516,
+            "costUsd": 0.0003429
+          }
+        }
+      }
+    },
+    {
+      "ok": true,
+      "output": {
+        "word": "tangerine-47"
+      },
+      "sessionId": "4d5c1a68-8ebb-43b0-a51a-c9bafc148215",
+      "contextUsed": 0.001645,
+      "usage": {
+        "inputTokens": 4,
+        "outputTokens": 135,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 3159,
+        "costUsd": 0.0006996999999999999,
+        "numTurns": 2,
+        "durationMs": 1267,
+        "byModel": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 135,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 3159,
+            "costUsd": 0.0006996999999999999
+          }
+        }
+      }
+    }
+  ],
+  "events": [
+    "agent.started",
+    "agent.finished",
+    "agent.started",
+    "agent.finished"
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "smoke": "m6-wordfreq-intake-run3",
+  "spec": "evals/smoke/wordfreq",
+  "ts": "2026-11-28T12:17:37.117Z",
+  "passed": true,
+  "forge": {
+    "version": "0.1.0",
+    "milestone": "M6"
+  },
+  "agentSdk": "0.3.332",
+  "claudeCode": "2.1.332",
+  "authMode": "subscription",
+  "promptVersions": [
+    "constitution@0.0.1+prompt-reader@0.1.2",
+    "answerer@0.1.0",
+    "constitution@0.0.1+spec-analyst@0.1.1"
+  ],
+  "models": [
+    "prompt-reader: claude-opus-5-5",
+    "answerer: claude-sonnet-5-5",
+    "spec-analyst: claude-opus-5-5"
+  ],
+  "mechanisms": "defaults (all on)",
+  "agentRuns": [
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.0518837
+    },
+    {
+      "role": "answerer",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.0071961
+    },
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.1013077
+    },
+    {
+      "role": "prompt-reader",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.1847259
+    },
+    {
+      "role": "spec-analyst",
+      "ok": true,
+      "attempts": 1,
+      "costUsd": 0.1295497
+    }
+  ],
+  "estimatedCostUsd": 0.4746631,
+  "comparedTo": {
+    "questions": {
+      "run1": 4,
+      "run2": 8,
+      "run3": 3
+    },
+    "answeredFromFile": {
+      "run1": 4,
+      "run2": 4,
+      "run3": 3
+    },
+    "judgement": {
+      "run1": 0,
+      "run2": 4,
+      "run3": 0
+    },
+    "assumptions": {
+      "run1": 31,
+      "run2": 11,
+      "run3": 10
+    },
+    "requirements": {
+      "run1": 22,
+      "run2": 12,
+      "run3": 14
+    },
+    "must": {
+      "run1": 21,
+      "run2": 9,
+      "run3": 8
+    },
+    "assumptionSourcedMust": {
+      "run1": 7,
+      "run2": 1,
+      "run3": 0
+    }
+  },
+  "observations": [
+    "empty-file behaviour and --top 0 became assumptions (should) although answers.md covers them; both assumptions match the answers"
+  ]
+}

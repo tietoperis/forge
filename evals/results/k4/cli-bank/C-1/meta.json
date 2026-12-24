@@ -1,0 +1,104 @@
+{
+  "branch": "C",
+  "spec": "cli-bank",
+  "rep": 1,
+  "outcome": "open_issues",
+  "scored": true,
+  "startedAt": "2026-11-18T12:26:11Z",
+  "finishedAt": "2026-11-18T12:36:18Z",
+  "durationS": "607",
+  "forge": {
+    "commit": "4e574c56dc6fd75d2838e5ea3d6957d4ab829e12",
+    "dirty": false
+  },
+  "scoredWith": {
+    "commit": "5b687268e96d3b0daa1e573a252f0c77daf6693e",
+    "at": "2026-11-18T12:38:00.064Z"
+  },
+  "claudeCode": "2.1.311 (Claude Code)",
+  "paths": {
+    "work": "/Users/einoperamaa/forge-runs/k4/cli-bank/C-1/work",
+    "log": "/Users/einoperamaa/forge-runs/k4/cli-bank/C-1/log"
+  },
+  "input": {
+    "/Users/einoperamaa/projects/forge/evals/specs/cli-bank/prompt.md": "c38214bd341fc0fafb726d3c349a209303c5ef323392f35378d74d9265686379",
+    "/Users/einoperamaa/projects/forge/evals/specs/cli-bank/interface.md": "78db4df01585b3f60402aa09e280acea21f9c2ac06cfe54c3d63657eae45590e",
+    "/Users/einoperamaa/projects/forge/evals/specs/cli-bank/answers.md": "98a81444fdbc67f5ac63a2e4b95f72b87b86297a502c5b39c85b2a8168ee09a8"
+  },
+  "forgeVersion": "0.0.0-thin",
+  "promptVersions": {
+    "constitution": "0.0.1",
+    "architect": "0.0.1",
+    "critic": "0.0.2",
+    "implementer": "0.0.1",
+    "prompt-reader": "0.0.2",
+    "reviewer": "0.0.1",
+    "test-author": "0.0.1",
+    "answerer": "0.0.1"
+  },
+  "modelPolicy": {
+    "architect": "opus",
+    "critic": "opus",
+    "implementer": "sonnet",
+    "prompt-reader": "opus",
+    "reviewer": "opus",
+    "test-author": "sonnet"
+  },
+  "models": {
+    "prompt-reader": [
+      "claude-opus-5-5"
+    ],
+    "answerer": [
+      "claude-sonnet-5-5"
+    ],
+    "architect": [
+      "claude-opus-5-5"
+    ],
+    "critic": [
+      "claude-opus-5-5"
+    ],
+    "test-author": [
+      "claude-sonnet-5-5"
+    ],
+    "implementer": [
+      "claude-sonnet-5-5"
+    ]
+  },
+  "flags": {
+    "critic": true,
+    "testFirst": true,
+    "reviewer": true,
+    "sessionContinuity": true
+  },
+  "limits": {
+    "maxAgentRuns": 30,
+    "maxAttempts": 3,
+    "maxImproveRounds": 2,
+    "maxTurns": {
+      "prompt-reader": 30,
+      "answerer": 5,
+      "architect": 40,
+      "critic": 30,
+      "test-author": 60,
+      "implementer": 120,
+      "reviewer": 50
+    }
+  },
+  "finalPhase": "DONE_WITH_OPEN_ISSUES",
+  "usage": {
+    "agentRuns": 13,
+    "agentTimeS": 601,
+    "outputTokens": 76317
+  },
+  "cSpecAvailable": true,
+  "score": {
+    "passed": 31,
+    "total": 35,
+    "passRate": 0.8857142857142857,
+    "file": "score.json"
+  },
+  "interfaceCheck": {
+    "verdict": "ok",
+    "reason": "4/35 tests failed"
+  }
+}

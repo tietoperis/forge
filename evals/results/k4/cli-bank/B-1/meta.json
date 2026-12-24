@@ -1,0 +1,58 @@
+{
+  "branch": "B",
+  "spec": "cli-bank",
+  "rep": 1,
+  "outcome": "done",
+  "scored": true,
+  "startedAt": "2026-11-18T12:38:14Z",
+  "finishedAt": "2026-11-18T12:41:22Z",
+  "durationS": "188",
+  "forge": {
+    "commit": "5b687268e96d3b0daa1e573a252f0c77daf6693e",
+    "dirty": false
+  },
+  "claudeCode": "2.1.311 (Claude Code)",
+  "paths": {
+    "work": "/Users/einoperamaa/forge-runs/k4/cli-bank/B-1/work",
+    "log": "/Users/einoperamaa/forge-runs/k4/cli-bank/B-1/log"
+  },
+  "input": {
+    "/Users/einoperamaa/projects/forge/evals/results/k4/cli-bank/C-1/spec.md": "3e05716b117b46949d1c13c8172cea5e1302935dcedad5453ad7baa984311082",
+    "/Users/einoperamaa/projects/forge/evals/specs/cli-bank/interface.md": "78db4df01585b3f60402aa09e280acea21f9c2ac06cfe54c3d63657eae45590e"
+  },
+  "forgeVersion": null,
+  "promptVersions": null,
+  "flags": null,
+  "modelArg": "opus",
+  "models": [
+    "claude-opus-5-5"
+  ],
+  "turns": [
+    {
+      "turn": 1,
+      "numTurns": 6,
+      "isError": false,
+      "subtype": "success",
+      "outputTokens": 20822,
+      "costUsdEquivalent": 0.6672290000000002
+    }
+  ],
+  "continuedWithNoAnswer": false,
+  "usage": {
+    "outputTokens": 20822
+  },
+  "cSpec": {
+    "from": "C-1",
+    "sha256": "3e05716b117b46949d1c13c8172cea5e1302935dcedad5453ad7baa984311082"
+  },
+  "score": {
+    "passed": 31,
+    "total": 35,
+    "passRate": 0.8857142857142857,
+    "file": "score.json"
+  },
+  "interfaceCheck": {
+    "verdict": "ok",
+    "reason": "4/35 tests failed"
+  }
+}

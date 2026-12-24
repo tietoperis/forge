@@ -1,0 +1,114 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "gap",
+      "impact": "architecture",
+      "question": "What happens when a client deletes a book or member that has loans? (a) The book or member has an active loan. (b) It only has returned loans in its history.",
+      "suggestedAnswer": "(a) Reject with 409. (b) Allow the delete and keep the returned loan records unchanged. They still show the old bookId/memberId, which then gives 404 on GET /books/{id}. Records are deleted for real; there is no soft delete.",
+      "rationale": "The contract defines DELETE but not how it interacts with loans. The choice affects the schema (foreign keys, cascade or soft delete) and whether loan history survives."
+    },
+    {
+      "id": "Q2",
+      "category": "ambiguity",
+      "impact": "scope",
+      "question": "Is a book record one physical copy, and must ISBN be unique? Should ISBN format be validated?",
+      "suggestedAnswer": "Each book record is one physical copy, so several records may share an ISBN and it is not unique. If isbn is given it must be a non-empty string. There is no ISBN-10/13 checksum check.",
+      "rationale": "'A book can only be on loan to one member' only works if a book is a single copy. Whether ISBN is unique or checked for format decides whether some valid-looking inputs are accepted or rejected."
+    },
+    {
+      "id": "Q3",
+      "category": "gap",
+      "impact": "scope",
+      "question": "Must member emails be unique, and how strictly is the email format checked?",
+      "suggestedAnswer": "Emails are unique, compared case-insensitively. A duplicate gives 409. The format check is basic: something@something.tld with no spaces. A bad format gives 400.",
+      "rationale": "This decides whether a second member with the same email is accepted. The prompt says nothing about it."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "detail",
+      "question": "Which input validation rules apply to the POST bodies?",
+      "suggestedAnswer": "Return 400 for: malformed JSON, a body that is not an object, missing required fields, wrong types, and title/author/name that are empty or whitespace-only. Strings are trimmed before they are stored. Unknown fields are ignored. On POST /loans, a bookId or memberId with the wrong type or missing gives 400. An id of the right type that does not exist gives 404.",
+      "rationale": "The prompt asks for 'input validation' but gives no rules. These rules decide which requests are accepted."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What status codes and precedence apply to loan conflicts? This covers: borrowing a book already on loan, a member who already has 3 active loans, and returning a loan that was already returned.",
+      "suggestedAnswer": "All three give 409. Precedence is 400 (invalid input), then 404 (unknown book/member/loan), then 409. If a request breaks both conflict rules, the book-on-loan check comes first. Returning a loan twice gives 409 and leaves the original returnedAt unchanged.",
+      "rationale": "The contract lists the codes but not which rule wins when several apply. Tests will observe this."
+    },
+    {
+      "id": "Q6",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How does GET /loans handle query parameters? (a) An unknown memberId. (b) A badly formed memberId. (c) active set to anything other than 'true'.",
+      "suggestedAnswer": "(a) 200 with an empty array. (b) 400. (c) active=false returns only returned loans; any other value gives 400. Leaving active out returns all loans. memberId and active can be combined.",
+      "rationale": "The contract defines 404 only for resources in the path or body, and defines only active=true. The other cases change what a client sees."
+    },
+    {
+      "id": "Q7",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What should a path id that is not well-formed return, for example GET /books/abc when ids are integers?",
+      "suggestedAnswer": "404. The resource does not exist, which keeps clients that treat ids as opaque working simply.",
+      "rationale": "The contract allows ids to be numbers or strings and treats them as opaque. A reasonable implementation could return either 400 or 404 here."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "(a) A book or member with an unreturned loan can't be deleted: 409. (b) If all their loans have been returned, deletion is allowed (204) and the loan records stay; GET /loans/{id} still returns them.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Several books may share an ISBN; they are copies of the same title, so ISBN is not unique. ISBN is optional, but when given it must be a valid ISBN-10 or ISBN-13 including the check digit, with optional hyphens or spaces.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "Emails are unique, compared case-insensitively; a duplicate is a 409. Email must look like an email address.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "Book needs title and author, non-empty after trimming. Member needs a non-empty name and an email that looks like an email. Wrong types are a 400 and must not be accepted or converted (e.g. \"bookId\": true or \"title\": 5). Unknown extra fields are ignored. Invalid JSON is a 400. A loan for a nonexistent book or member is 404.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "Borrowing a book already on loan (whoever has it, including the same member) is 409. A fourth loan for a member with three unreturned books is 409. Returning an already-returned loan is 409; an unknown loan is 404. Which rule wins when both conflict rules apply isn't specified.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q6",
+      "answer": "Use your best judgement and state the assumption.",
+      "source": "judgement"
+    },
+    {
+      "questionId": "Q7",
+      "answer": "Use your best judgement and state the assumption.",
+      "source": "judgement"
+    }
+  ],
+  "assumptions": [
+    "loanedAt and returnedAt are set by the server to the current UTC time. Clients cannot supply them.",
+    "There are no due dates, fines, reservations, renewals or loan history limits.",
+    "There is no authentication or authorization.",
+    "There are no update (PUT/PATCH) endpoints beyond those in the contract.",
+    "List endpoints return every matching record ordered by id ascending, with no pagination.",
+    "Ids are integers assigned by SQLite and returned as JSON numbers.",
+    "Error bodies are {\"error\": \"<message>\"}.",
+    "Unknown routes return 404 with a JSON error body.",
+    "Loan rules hold under concurrent requests. Each check and its insert run in one SQLite transaction in a single process.",
+    "A book's loan state is derived from its active loan. There is no separate status field.",
+    "The automated tests run with npm test against a temporary database. The README covers install, build, start, environment variables and tests."
+  ],
+  "sizeProfile": {
+    "size": "M",
+    "rationale": "A public HTTP API with three related resources, business rules and an SQLite database, but no UI, so it is a multi-component service rather than a full L stack."
+  }
+}

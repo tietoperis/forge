@@ -1,0 +1,234 @@
+- id: REQ-1
+  text: The project root contains an executable file named `wordfreq` (a
+    `#!/usr/bin/env python3` script or a shell wrapper) that runs on Python
+    3.11+ using only the standard library.
+  kind: constraint
+  priority: must
+  acceptance:
+    - "`./wordfreq sample.txt` runs from the project root without calling
+      `python3` explicitly and exits 0 for a readable UTF-8 file."
+    - The implementation imports only Python standard library modules (no
+      third-party packages, no requirements to install).
+  source: prompt
+- id: REQ-2
+  text: The tool is invoked as `wordfreq <file> [--top N] [--format text|json]`
+    and processes exactly one file per run; it does not read from stdin.
+  kind: functional
+  priority: must
+  acceptance:
+    - "`wordfreq f.txt`, `wordfreq f.txt --top 3`, `wordfreq f.txt --format
+      json` and `wordfreq f.txt --top 3 --format json` all exit 0 for a valid
+      file."
+    - With no file argument the tool does not wait for stdin; it exits 2 (see
+      REQ-19).
+    - Passing two file arguments (`wordfreq a.txt b.txt`) exits 2 with a
+      one-line stderr message and empty stdout (argparse-style usage error).
+  source: prompt
+- id: REQ-3
+  text: A word is a maximal run of Unicode letters; digits, hyphens, punctuation,
+    whitespace and symbols separate words.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `2024 well-known abc123def` → JSON `total` 4, `unique` 4, words
+      `abc`, `def`, `known`, `well`; `2024` is not counted.
+    - File `hello, world! hello.` → `hello` 2, `world` 1, `total` 3, `unique` 2.
+    - File `a_b a+b` → `a` 2, `b` 2 (underscore and symbols separate).
+  source: answer
+- id: REQ-4
+  text: Non-English Unicode letters (e.g. ä, ö, é) count as letters within words.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `café Käse öl` → words `café`, `käse`, `öl`, each count 1, `total` 3.
+    - File `CAFÉ café` → `café` count 2.
+  source: answer
+- id: REQ-5
+  text: An apostrophe that has a letter immediately on both sides is part of the
+    word.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `don't dont` → `don't` 1 and `dont` 1, `unique` 2.
+    - File `rock'n'roll` → single word `rock'n'roll` count 1.
+  source: answer
+- id: REQ-6
+  text: A leading or trailing apostrophe (no letter on one side) is not part of
+    the word and acts as a separator.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `'hello' dogs' hello` → `hello` 2, `dogs` 1, `total` 3.
+    - File `it's 'tis` → `it's` 1, `tis` 1.
+    - File `don''t` → `don` 1, `t` 1 (no letter directly on both sides of either
+      apostrophe).
+  source: assumption
+- id: REQ-7
+  text: The typographic apostrophe U+2019 (’) is treated exactly like the ASCII
+    apostrophe ' and is printed as ' in output.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `don’t don't` → single entry `don't` with count 2; output contains no
+      U+2019 character.
+    - File `’hello’` → `hello` 1.
+  source: assumption
+- id: REQ-8
+  text: "Counting is case-insensitive: words are lower-cased with Python's
+    `str.lower()` and all output words are lower case."
+  kind: functional
+  priority: must
+  acceptance:
+    - File `The the THE tHe` → `the` 4, `unique` 1.
+    - Every `word` in JSON output equals its own `str.lower()`.
+  source: prompt
+- id: REQ-9
+  text: "No stop-word filtering and no stemming: every word counts as it is, only
+    lower-cased."
+  kind: functional
+  priority: must
+  acceptance:
+    - File `the a and run runs running` → six distinct words each with count 1,
+      including `the`, `a`, `and`, `run`, `runs`, `running`.
+  source: answer
+- id: REQ-10
+  text: "`total` is the number of word occurrences in the file and `unique` is the
+    number of distinct (lower-cased) words, independent of `--top`."
+  kind: functional
+  priority: must
+  acceptance:
+    - File `a b a c a b` with `--top 1 --format json` → `total` 6, `unique` 3,
+      `top` [{"word":"a","count":3}].
+  source: prompt
+- id: REQ-11
+  text: Words are ordered by count descending; words with equal count are ordered
+    alphabetically by the lower-cased word.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `b a c b a d` → `top` order `a`(2), `b`(2), `c`(1), `d`(1).
+    - Output for the same file is identical across repeated runs.
+  source: answer
+- id: REQ-12
+  text: The alphabetical tie-break uses Python's default string (code point)
+    order, not a locale-aware order.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `ä z` → order `z` then `ä` (both count 1).
+    - File `b B a` → `b`(2) before `a`(1).
+  source: assumption
+- id: REQ-13
+  text: "`--top N` (positive integer, default 10) shows exactly min(N, unique)
+    entries; words tied at the cut-off are dropped in alphabetical order, and if
+    N exceeds `unique` all words are shown."
+  kind: functional
+  priority: must
+  acceptance:
+    - A file with 15 distinct words and no `--top` → exactly 10 entries.
+    - File `a b c d` with `--top 2` → `a`, `b` only.
+    - File `x x y z` with `--top 2` → `x`(2), `y`(1); `z` dropped.
+    - File `a b` with `--top 100` → both words, `top` length 2, exit 0.
+  source: answer
+- id: REQ-14
+  text: With `--format json`, stdout is a single JSON object with keys `total`
+    (int), `unique` (int) and `top` (list of objects with `word` (string) and
+    `count` (int)), most frequent first.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `the cat the` with `--format json` → stdout parses as JSON equal to
+      {"total":3,"unique":2,"top":[{"word":"the","count":2},{"word":"cat","count":1}]};
+      exit 0.
+    - stdout contains exactly one JSON value and nothing else (trailing newline
+      allowed).
+    - "Non-ASCII words round-trip: `café` parses back as the string `café`."
+  source: prompt
+- id: REQ-15
+  text: Text output (the default, also `--format text`) prints one line per shown
+    word, with the word and its count in two aligned columns, most frequent
+    first, and no header.
+  kind: functional
+  priority: must
+  acceptance:
+    - File `the cat the` with no `--format` → exactly 2 lines; line 1 matches
+      `^the\s+2\s*$`, line 2 matches `^cat\s+1\s*$`.
+    - "`--format text` produces the same output as no `--format`."
+    - "For a file with words of different lengths (e.g. `a elephant a`), the
+      count column is aligned: counts start (or end) at the same character
+      column on every line."
+    - Line count equals min(N, unique).
+  source: assumption
+- id: REQ-16
+  text: "An empty file or a file containing no words is not an error: exit 0; JSON
+    output has `total` 0, `unique` 0 and `top` []; text output is a single line
+    saying no words were found."
+  kind: functional
+  priority: must
+  acceptance:
+    - Empty file with `--format json` → {"total":0,"unique":0,"top":[]}, exit 0,
+      empty stderr.
+    - File `123 -- !!!` with `--format json` → same as above.
+    - Empty file in text format → exactly one non-empty stdout line (a 'no words
+      found' message), exit 0.
+  source: answer
+- id: REQ-17
+  text: A missing or unreadable file exits with status 2, writes a one-line
+    message to stderr and nothing to stdout.
+  kind: functional
+  priority: must
+  acceptance:
+    - "`wordfreq does-not-exist.txt` → exit 2, stdout empty, stderr exactly one
+      line."
+    - A file with read permission removed (non-root) → exit 2, stdout empty,
+      one-line stderr.
+    - A directory passed as `<file>` → exit 2, stdout empty, one-line stderr (no
+      traceback).
+  source: prompt
+- id: REQ-18
+  text: "A file that is not valid UTF-8 is treated as unreadable: exit 2, one-line
+    stderr message, nothing on stdout."
+  kind: functional
+  priority: must
+  acceptance:
+    - File containing bytes `b'abc \xff\xfe def'` → exit 2, stdout empty,
+      one-line stderr, no traceback.
+    - Same behaviour with `--format json`.
+  source: assumption
+- id: REQ-19
+  text: An invalid `--top` value (non-integer, zero or negative), an unknown
+    `--format` value, a missing file argument or an unknown option exits with
+    status 2, a one-line stderr message and nothing on stdout.
+  kind: functional
+  priority: must
+  acceptance:
+    - "`--top 0`, `--top -3`, `--top abc`, `--top 2.5` → each exit 2, stdout
+      empty, stderr one line."
+    - "`--format xml` → exit 2, stdout empty, stderr one line."
+    - "`wordfreq` with no arguments → exit 2, stdout empty, stderr one line."
+    - "`wordfreq f.txt --verbose` → exit 2, stdout empty, stderr one line."
+  source: assumption
+- id: REQ-20
+  text: A leading UTF-8 BOM (U+FEFF) is ignored and does not affect words or counts.
+  kind: functional
+  priority: must
+  acceptance:
+    - File with bytes `EF BB BF` followed by `hello hello` → `hello` 2, `total`
+      2, exit 0; no output word contains U+FEFF.
+  source: assumption
+- id: REQ-21
+  text: Successful runs exit with status 0.
+  kind: functional
+  priority: must
+  acceptance:
+    - Any valid file with valid options (text or JSON) → exit 0 and empty stderr.
+  source: prompt
+- id: REQ-22
+  text: The whole file is read into memory; files larger than available memory are
+    out of scope.
+  kind: non_functional
+  priority: could
+  acceptance:
+    - A 10 MB UTF-8 text file is processed successfully with correct `total` and
+      exit 0.
+  source: assumption

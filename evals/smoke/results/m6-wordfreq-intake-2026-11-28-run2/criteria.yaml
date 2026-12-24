@@ -1,0 +1,46 @@
+constraints:
+  - id: C-1
+    text: An executable named `wordfreq` must be in the project root (a
+      `#!/usr/bin/env python3` script or a shell wrapper).
+    source: prompt
+  - id: C-2
+    text: Python 3.11 or newer, standard library only.
+    source: prompt
+  - id: C-3
+    text: Invocation is `wordfreq <file> [--top N] [--format text|json]`, with --top
+      a positive integer (default 10) and --format text (default) or json.
+    source: prompt
+  - id: C-4
+    text: JSON output is a single object with keys total, unique and top, where top
+      is a list of {word, count}, most frequent first, words in lower case.
+    source: prompt
+  - id: C-5
+    text: "Missing/unreadable file or invalid --top: exit 2, one-line stderr
+      message, nothing on stdout; success exits 0."
+    source: prompt
+  - id: C-6
+    text: "Out of scope: stop-word filtering, stemming, standard-input support,
+      multiple files and persistent state."
+    source: answer
+dimensions:
+  - dimension: requirements
+    weight: high
+    note: The output is checked automatically against the contract, so exact counts,
+      ordering and exit codes matter.
+  - dimension: simplicity
+    weight: high
+    note: "Size S: a single standard-library script; avoid extra layers."
+  - dimension: maintainability
+    weight: normal
+  - dimension: security
+    weight: low
+    note: Local CLI that only reads one user-given file; no network, no privileges.
+  - dimension: resilience
+    weight: normal
+    note: Error paths (bad file, bad encoding, bad args) must fail cleanly with exit
+      2.
+  - dimension: ux
+    weight: normal
+  - dimension: feasibility
+    weight: low
+    note: Straightforward with Python's standard library; little technical risk.

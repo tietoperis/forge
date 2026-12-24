@@ -1,0 +1,353 @@
+{
+  "spec": "task-flow",
+  "scoredAt": "2026-11-19T09:29:42.948Z",
+  "durationMs": 13299,
+  "setup": [
+    {
+      "step": "npm install",
+      "ok": true
+    }
+  ],
+  "totals": {
+    "passed": 33,
+    "failed": 6,
+    "total": 39,
+    "passRate": 0.8461538461538461
+  },
+  "perRequirement": {
+    "REQ-1": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-2": {
+      "passed": 3,
+      "total": 3
+    },
+    "REQ-3": {
+      "passed": 0,
+      "total": 2
+    },
+    "REQ-4": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-5": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-6": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-7": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-8": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-9": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-10": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-11": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-12": {
+      "passed": 1,
+      "total": 2
+    },
+    "REQ-13": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-14": {
+      "passed": 0,
+      "total": 1
+    },
+    "REQ-15": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-16": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-17": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-18": {
+      "passed": 3,
+      "total": 3
+    },
+    "REQ-19": {
+      "passed": 2,
+      "total": 3
+    },
+    "REQ-20": {
+      "passed": 2,
+      "total": 3
+    },
+    "REQ-21": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-22": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-23": {
+      "passed": 1,
+      "total": 1
+    }
+  },
+  "tests": [
+    {
+      "name": "REQ-23: GET /health answers 200 and GET / serves the user interface as HTML",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 224
+    },
+    {
+      "name": "REQ-1: create, read, list, edit and delete a project",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 16
+    },
+    {
+      "name": "REQ-1: the project list shows the number of tasks of each project",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 5
+    },
+    {
+      "name": "REQ-2: project name is required and at most 100 characters",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 5
+    },
+    {
+      "name": "REQ-2: the description is optional",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 2
+    },
+    {
+      "name": "REQ-2: project names are trimmed before validation and storage",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 3
+    },
+    {
+      "name": "REQ-3: project names are unique ignoring case and surrounding whitespace",
+      "file": "api.test.mjs",
+      "status": "failed",
+      "durationMs": 2,
+      "error": "exact duplicate: expected 409, got 201 {\"id\":12,\"name\":\"Unique mwncmgdm9\",\"description\":\"\",\"createdAt\":\"2026-11-19T09:29:29.964Z\",\"updatedAt\":\"2026-11-19T09:29:29.964Z\",\"taskCount\":0,\"completedCount\":0,\"remainingCount\":0,\"completionPercentage\":0}\n\n201 !== 409\n"
+    },
+    {
+      "name": "REQ-3: renaming a project to another project's name is refused with 409",
+      "file": "api.test.mjs",
+      "status": "failed",
+      "durationMs": 3,
+      "error": "rename to existing name: expected 409, got 200 {\"id\":14,\"name\":\"project mwncmgdpa\",\"description\":\"\",\"createdAt\":\"2026-11-19T09:29:29.966Z\",\"updatedAt\":\"2026-11-19T09:29:29.967Z\",\"taskCount\":0,\"completedCount\":0,\"remainingCount\":0,\"completionPercentage\":0}\n\n200 !== 409\n"
+    },
+    {
+      "name": "REQ-4: deleting a project deletes its tasks",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 8
+    },
+    {
+      "name": "REQ-5: create, read, list, edit and delete a task",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 5
+    },
+    {
+      "name": "REQ-5: task titles need not be unique",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 3
+    },
+    {
+      "name": "REQ-6: task title is required and at most 150 characters",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 5
+    },
+    {
+      "name": "REQ-7: a task needs an existing project",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 3
+    },
+    {
+      "name": "REQ-7 REQ-15: a task can be moved to another project and both task counts follow",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 5
+    },
+    {
+      "name": "REQ-8: a new task defaults to status todo, priority medium and no due date",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 2
+    },
+    {
+      "name": "REQ-8: unknown status and priority values are rejected",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 4
+    },
+    {
+      "name": "REQ-9: invalid due dates are rejected and null removes the due date",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 4
+    },
+    {
+      "name": "REQ-10: editing a task updates updatedAt but not createdAt",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 2218
+    },
+    {
+      "name": "REQ-10: editing a project updates its updatedAt",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 1109
+    },
+    {
+      "name": "REQ-11: status changes move tasks between board columns in any direction and persist",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-13: dashboard counts follow creates, edits and deletes",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 12
+    },
+    {
+      "name": "REQ-14: recent tasks are the most recently updated tasks, newest first",
+      "file": "api.test.mjs",
+      "status": "failed",
+      "durationMs": 2225,
+      "error": "an updated task did not move to the top\n+ actual - expected\n\n  [\n+   37,\n    36,\n-   37\n  ]\n"
+    },
+    {
+      "name": "REQ-15: project details show counts and completion percentage",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 20
+    },
+    {
+      "name": "REQ-17: title search is case-insensitive and matches part of the title",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 7
+    },
+    {
+      "name": "REQ-18: filters by project, status and priority each work alone",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 8
+    },
+    {
+      "name": "REQ-18: active filters are combined with AND",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 10
+    },
+    {
+      "name": "REQ-18: the due date filter is an inclusive range and excludes tasks without a due date",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 9
+    },
+    {
+      "name": "REQ-19: sorting by priority puts high first, then medium, then low",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 4
+    },
+    {
+      "name": "REQ-19: sorting by due date and by creation date",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 2222
+    },
+    {
+      "name": "REQ-19: without a sort parameter, tasks are listed most recently updated first",
+      "file": "api.test.mjs",
+      "status": "failed",
+      "durationMs": 3351,
+      "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n-   65,\n    67,\n    66,\n+   65\n  ]\n"
+    },
+    {
+      "name": "REQ-20: unknown ids give 404",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 9
+    },
+    {
+      "name": "REQ-20: a body that is not valid JSON is 400",
+      "file": "api.test.mjs",
+      "status": "passed",
+      "durationMs": 3
+    },
+    {
+      "name": "REQ-20: error responses have a JSON body with an error field",
+      "file": "api.test.mjs",
+      "status": "failed",
+      "durationMs": 8,
+      "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    400,\n    404,\n+   201\n-   409\n  ]\n"
+    },
+    {
+      "name": "REQ-12: overdue means due before today in Helsinki and not done",
+      "file": "dates.test.mjs",
+      "status": "failed",
+      "durationMs": 237,
+      "error": "due yesterday\n\nfalse !== true\n"
+    },
+    {
+      "name": "REQ-12 REQ-13: overdue and pending counts on the dashboard",
+      "file": "dates.test.mjs",
+      "status": "passed",
+      "durationMs": 12
+    },
+    {
+      "name": "REQ-9: due dates are calendar dates and are returned exactly as given",
+      "file": "dates.test.mjs",
+      "status": "passed",
+      "durationMs": 236
+    },
+    {
+      "name": "REQ-21: projects, tasks and edits persist across restarts",
+      "file": "persistence.test.mjs",
+      "status": "passed",
+      "durationMs": 477
+    },
+    {
+      "name": "REQ-22: a new database gets sample data, which is not duplicated on restart",
+      "file": "persistence.test.mjs",
+      "status": "passed",
+      "durationMs": 428
+    },
+    {
+      "name": "REQ-16: an emptied database gives zero statistics and empty lists",
+      "file": "persistence.test.mjs",
+      "status": "passed",
+      "durationMs": 231
+    }
+  ]
+}

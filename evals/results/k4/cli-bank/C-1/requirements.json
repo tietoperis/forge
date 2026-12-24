@@ -1,0 +1,310 @@
+[
+  {
+    "id": "REQ-1",
+    "text": "The project root contains an executable file `banksummary` (with a `#!/usr/bin/env python3` shebang or a shell wrapper) that runs the tool on Python 3.11 or newer.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "`./banksummary tx.csv --config rules.toml` run from the project root on Python 3.11 produces a summary and exits 0.",
+      "The file has its executable bit set."
+    ]
+  },
+  {
+    "id": "REQ-2",
+    "text": "Any third-party packages are listed in `requirements.txt` in the project root. The tool itself uses only the Python standard library.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "In a fresh venv after `pip install -r requirements.txt` (if the file exists), the tool and the test suite run.",
+      "No runtime import of a third-party package exists in the tool code."
+    ]
+  },
+  {
+    "id": "REQ-3",
+    "text": "The CLI accepts `banksummary <csv-file> [--config <rules-file>] [--format text|json]`. `--format` defaults to `text`.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "`banksummary tx.csv --format json` prints JSON.",
+      "`banksummary tx.csv` prints the text format."
+    ]
+  },
+  {
+    "id": "REQ-4",
+    "text": "Invalid command-line usage exits with status 2 and prints a message on stderr.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "`banksummary` with no arguments exits 2.",
+      "`banksummary tx.csv --format xml` exits 2.",
+      "`banksummary tx.csv --bogus` exits 2.",
+      "In all three cases stdout is empty."
+    ]
+  },
+  {
+    "id": "REQ-5",
+    "text": "If no summary can be produced, the tool exits 1 with an error message on stderr and nothing on stdout. This covers: the CSV is missing or unreadable, the CSV is not valid UTF-8, or the CSV has no header.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "`banksummary does-not-exist.csv` exits 1, stderr is non-empty and stdout is empty.",
+      "A CSV file containing bytes invalid in UTF-8 exits 1.",
+      "An empty (0-byte) CSV exits 1."
+    ]
+  },
+  {
+    "id": "REQ-6",
+    "text": "When a summary is produced the exit status is 0. Stdout contains only the summary; warnings and errors go to stderr.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With the default config missing and `--format json`, stdout parses as a single JSON object, the warning appears on stderr, and the exit status is 0."
+    ]
+  },
+  {
+    "id": "REQ-7",
+    "text": "The CSV header must name the columns `date`, `description` and `amount`. Names match case-insensitively, ignoring surrounding whitespace. Any column order is allowed and extra columns are ignored. If any required column is missing, the tool exits 1.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Header ` Amount ,DATE,Description,Balance` is accepted, and the values are read from the right columns.",
+      "Header `date,amount` exits 1 with an error naming the missing `description` column."
+    ]
+  },
+  {
+    "id": "REQ-8",
+    "text": "The CSV is read as UTF-8, with or without a BOM. It is comma-delimited with standard CSV quoting, so quoted fields may contain commas.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "A file starting with the UTF-8 BOM followed by `date,description,amount` is accepted, and the `date` column is recognised.",
+      "The row `2024-01-05,\"Tesco, Store 12\",\"-1.234,56\"` is parsed with description `Tesco, Store 12` and amount -1234.56."
+    ]
+  },
+  {
+    "id": "REQ-9",
+    "text": "Dates are accepted in the formats `YYYY-MM-DD`, `DD.MM.YYYY` and `DD/MM/YYYY`, with exactly 4-digit years and 2-digit days and months, ignoring surrounding whitespace. The date must be a real calendar date. Any other value makes the row invalid. US `MM/DD/YYYY` order is never assumed.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "`2024-01-15`, `15.01.2024` and `15/01/2024` all belong to month `2024-01`.",
+      "`01/02/2024` is 1 February 2024 (month `2024-02`).",
+      "`2024-02-30`, `2024-13-01`, `13/25/2024`, `31.04.2024`, `Jan 5 2024` and an empty value each send the row to `skipped_rows` with a reason like `unrecognised date '2024-02-30'`.",
+      "`29.02.2024` is valid and `29.02.2023` is invalid."
+    ]
+  },
+  {
+    "id": "REQ-10",
+    "text": "Amounts are parsed by this rule: if the last `.` or `,` is followed by exactly one or two digits (and nothing else), it is the decimal separator. Every other `.`, `,`, space or non-breaking space is a thousands separator. A leading `-` means a negative amount. The currency symbols `€`, `$` and `£` directly before or after the number, or separated from it by spaces, are ignored.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "`1234.56`, `1234,56`, `1,234.56`, `1.234,56` and `1 234,56` all parse to 1234.56.",
+      "`1,234` and `1.234` parse to 1234.",
+      "`-12,5` parses to -12.50.",
+      "`-€12.50`, `€-12.50`, `-12,50 €`, `£3000` and `$ 5.00` parse to -12.50, -12.50, -12.50, 3000 and 5.00."
+    ]
+  },
+  {
+    "id": "REQ-11",
+    "text": "An amount that cannot be parsed by REQ-10 makes the row invalid. This includes: empty, no digits, letters or other symbols, more than one sign, thousands groups that are not exactly three digits, or more than two decimals.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "`abc`, an empty value, `12.34.5x`, `--5`, `1,23,456.00`, `1.2345` and `EUR 5` each send the row to `skipped_rows` with a reason like `invalid amount 'abc'`."
+    ]
+  },
+  {
+    "id": "REQ-12",
+    "text": "All monetary arithmetic uses exact decimals. Values are rounded half-up to exactly two decimals only when output.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Three expenses of `-0.10`, `-0.20` and `-0.30` give spending `\"0.60\"`, never `0.6000000001` or similar.",
+      "Income of `3000` is output as `\"3000.00\"`."
+    ]
+  },
+  {
+    "id": "REQ-13",
+    "text": "Positive amounts count as income and negative amounts count as spending. Refunds (positive amounts, whatever their description) are income and are never netted against a category. Zero amounts are valid rows that add nothing to any total.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "The rows `+3000` salary, `-50` Tesco and `+10` Tesco refund in January give income `3010.00`, spending `50.00` and Groceries `50.00`.",
+      "A zero-amount row is not in `skipped_rows`."
+    ]
+  },
+  {
+    "id": "REQ-14",
+    "text": "Invalid rows are excluded from all totals and listed in `skipped_rows` with the 1-based physical line number where the record starts (header = line 1) and a short reason. Invalid rows are: a bad date, a bad amount, or the wrong number of fields. Blank lines are ignored but still count for numbering.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "In a file whose 7th line has date `2024-13-01`, `skipped_rows` contains `{\"line\": 7, \"reason\": \"unrecognised date '2024-13-01'\"}`.",
+      "A row with too few fields is skipped with a reason mentioning the number of fields.",
+      "With a blank line 3, an invalid row on line 4 is reported as line 4.",
+      "With no invalid rows, `skipped_rows` is `[]`."
+    ]
+  },
+  {
+    "id": "REQ-15",
+    "text": "Each expense is assigned to the category of the first rule in file order that has a keyword matching its description. A keyword matches if it occurs in the description case-insensitively as a whole word: the characters directly before and after the match must not be letters or digits. In multi-word keywords, a space matches one or more whitespace characters.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Keyword `rent` matches `RENT January` and `rent-payment` but not `Parent` or `Current`.",
+      "Keyword `whole foods` matches `WHOLE FOODS MARKET #12`.",
+      "Keyword `tesco` matches `Tesco Stores 1234`.",
+      "If rules A (keyword `amazon`) and B (keyword `prime`) both match `Amazon Prime`, the expense goes to A when A comes first in the file."
+    ]
+  },
+  {
+    "id": "REQ-16",
+    "text": "Expenses that match no rule, including those with an empty description, are assigned to the category `uncategorised`. It is ranked like any other category.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "An expense `-32.99` with description `XYZ LTD` and no matching rule appears as `{\"category\": \"uncategorised\", \"amount\": \"32.99\"}` if it is among the top five."
+    ]
+  },
+  {
+    "id": "REQ-17",
+    "text": "The rules file is TOML with an optional top-level array of tables `rules`. Each rule has a non-empty string `category` and a list of non-empty string `keywords`. If several rules share a category name, their amounts are combined. A file without `rules` defines zero rules.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "The contract example (Groceries: tesco, lidl, whole foods; Housing: rent, mortgage) loads correctly.",
+      "Two rules with `category = \"Food\"` give one `Food` entry with the summed amount."
+    ]
+  },
+  {
+    "id": "REQ-18",
+    "text": "Without `--config`, the tool uses `categories.toml` in the current working directory. If that file does not exist, the summary is still produced with every expense in `uncategorised`, exit status 0, and a warning both on stderr and in the JSON `warnings`.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Run in a directory without `categories.toml` using `--format json`: exit 0, all expenses are under `uncategorised`, `warnings` has one entry mentioning `categories.toml`, and stderr contains the warning."
+    ]
+  },
+  {
+    "id": "REQ-19",
+    "text": "If the file given with `--config` does not exist or cannot be read, or if any rules file used (explicit or default) is not valid TOML or does not have the REQ-17 structure, the tool exits 1 with an error on stderr.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "`--config missing.toml` exits 1.",
+      "A rules file containing `[[rules]\\ncategory=` (invalid TOML) exits 1.",
+      "A rule with `keywords = \"tesco\"` (a string instead of a list) exits 1.",
+      "A rule without `category` exits 1.",
+      "An invalid default `categories.toml` exits 1."
+    ]
+  },
+  {
+    "id": "REQ-20",
+    "text": "Transactions are grouped by calendar month (`YYYY-MM`). Months are listed in ascending order, and only months with at least one valid row appear.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "Input with rows in 2024-03, 2024-01 and 2024-03 gives `months` in the order `2024-01`, `2024-03`, with no `2024-02`."
+    ]
+  },
+  {
+    "id": "REQ-21",
+    "text": "For each month, `income` is the sum of the positive amounts and `spending` is the sum of the absolute values of all negative amounts (all categories, including those outside the top five). Both are positive decimal strings with exactly two decimals, `\"0.00\"` when there are none.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "A month with only income `3000` has `\"income\": \"3000.00\"`, `\"spending\": \"0.00\"` and `\"top_categories\": []`.",
+      "A month with 7 expense categories counts all 7 in `spending`."
+    ]
+  },
+  {
+    "id": "REQ-22",
+    "text": "For each month, `top_categories` lists at most five expense categories as `{\"category\", \"amount\"}`, where amount is the positive total for that category with two decimals. They are sorted by amount, largest first, with ties broken by category name in ascending order.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With 7 categories, only the 5 largest appear, largest first.",
+      "Categories `B` and `A` both at `10.00` are listed `A` before `B`.",
+      "Amount strings match `^\\d+\\.\\d{2}$`."
+    ]
+  },
+  {
+    "id": "REQ-23",
+    "text": "`--format json` writes exactly one JSON object to stdout with the keys `months`, `skipped_rows` and `warnings`, shaped as in the interface contract.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "The output parses with `json.loads`.",
+      "Each month has the keys `month`, `income`, `spending` and `top_categories`.",
+      "Each skipped row has `line` (int) and `reason` (str).",
+      "`warnings` is a list of strings."
+    ]
+  },
+  {
+    "id": "REQ-24",
+    "text": "A CSV that has a valid header but no valid data rows produces a summary with `months: []` (plus any `skipped_rows`) and exit status 0.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "A header-only CSV with `--format json` gives `{\"months\": [], \"skipped_rows\": [], \"warnings\": [...]}` and exit 0."
+    ]
+  },
+  {
+    "id": "REQ-25",
+    "text": "`--format text` (the default) prints a human-readable summary to stdout. For each month it shows the month, income, spending and top categories with their amounts in two-decimal form. Skipped rows (line and reason) and warnings are printed to stderr.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "For the contract example data, stdout contains `2024-01`, `3000.00`, `1287.19`, `Housing` and `1200.00`.",
+      "A skipped row's line number and reason appear on stderr, not on stdout."
+    ]
+  },
+  {
+    "id": "REQ-26",
+    "text": "The project ships an example `categories.toml` in the project root with several typical rules (e.g. groceries, housing, transport, utilities, eating out) in the contract format.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "`categories.toml` exists in the project root, loads without error, and defines at least 4 rules.",
+      "Running the tool from the project root without `--config` produces no missing-config warning."
+    ]
+  },
+  {
+    "id": "REQ-27",
+    "text": "The project includes an automated test suite that covers date parsing, amount parsing, keyword matching, monthly aggregation and ranking, config handling, and the CLI exit codes and JSON output. It runs with a single command.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "`python -m pytest` (or a documented equivalent) runs from the project root and passes.",
+      "There is at least one test for each of REQ-4, REQ-5, REQ-9, REQ-10, REQ-15, REQ-18, REQ-19, REQ-22 and REQ-23."
+    ]
+  }
+]

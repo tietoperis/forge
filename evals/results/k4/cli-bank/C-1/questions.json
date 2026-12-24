@@ -1,0 +1,116 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "gap",
+      "impact": "architecture",
+      "question": "How does the tool tell income from spending? Is it by the sign of a single `amount` column (negative = expense, positive = income)?",
+      "suggestedAnswer": "Yes. Negative amounts are expenses and positive amounts are income. `spending` and category amounts are reported as positive sizes, as the contract says. Rows with amount 0 are ignored and not reported as skipped.",
+      "rationale": "The contract has only one `amount` column and requires spending to be positive, but it never says which sign means an expense. Some banks export expenses as positive numbers, so guessing wrong would swap the meaning of every total."
+    },
+    {
+      "id": "Q2",
+      "category": "gap",
+      "impact": "scope",
+      "question": "Which date formats should be accepted in the `date` column?",
+      "suggestedAnswer": "Only ISO `YYYY-MM-DD`. Any other date, including an impossible one like 2024-13-01, sends the row to `skipped_rows` with the reason \"unrecognised date '<value>'\".",
+      "rationale": "The contract's example reason suggests dates are checked strictly, but it does not say which formats exist. DD/MM/YYYY and MM/DD/YYYY can't be told apart for many dates, so allowing both would silently put rows in the wrong month."
+    },
+    {
+      "id": "Q3",
+      "category": "gap",
+      "impact": "detail",
+      "question": "Which amount formats should be accepted: currency symbols, thousands separators, decimal commas, more than two decimals?",
+      "suggestedAnswer": "Accept a plain decimal with a dot as the decimal point, an optional leading sign, and optional surrounding whitespace (e.g. `-12.50`, `3000`, `-0.99`). Anything else, including `£12.50`, `1,200.00` or `12,50`, is skipped with the reason \"invalid amount '<value>'\". Use exact decimal arithmetic and round half-up to 2 decimals only in the output.",
+      "rationale": "Bank exports differ a lot here. Accepting `1,200.00` while rejecting `12,50` (or the other way round) changes the totals the user sees."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "scope",
+      "question": "How should keywords match descriptions, and which rule wins when several match?",
+      "suggestedAnswer": "A keyword matches if it appears anywhere in the description as a substring, ignoring case (\"tesco\" matches \"TESCO STORES 1234\"). Rules are checked in file order, and the first matching rule wins.",
+      "rationale": "Without this rule, \"rent\" in Housing also matches \"Parentpay\" or \"Torrent\". When two rules overlap, which category the user sees depends entirely on the tie-break."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "scope",
+      "question": "What should happen when the rules file is missing, including the default `categories.toml`, or when it is invalid?",
+      "suggestedAnswer": "If the default `categories.toml` is missing, print a warning (on stderr and in the JSON `warnings`) and put every expense in \"uncategorised\". If a file given explicitly with `--config` is missing, or any rules file is malformed TOML or has the wrong structure, exit with status 1 and an error on stderr.",
+      "rationale": "The contract gives a default path but no failure behaviour. Failing hard makes the tool unusable without a config; ignoring the problem silently hides a typo in `--config`."
+    },
+    {
+      "id": "Q6",
+      "category": "ambiguity",
+      "impact": "scope",
+      "question": "Is a positive amount that matches an expense category (e.g. a refund from Tesco) counted as income, or does it reduce that category's spending?",
+      "suggestedAnswer": "Keep it simple: every positive amount counts as income, whatever its description. Categories are applied to expenses only, and category totals are gross expenses.",
+      "rationale": "Netting refunds changes both `income` and the category ranking. Treating them as income is simpler, but it inflates income and spending."
+    },
+    {
+      "id": "Q7",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What should the output be when the CSV has a header but no valid rows, and what if required columns are missing?",
+      "suggestedAnswer": "If there are no valid rows, exit 0 with `months: []` (plus any `skipped_rows`). If the header lacks `date`, `description` or `amount`, exit 1 with an error. Extra columns and a different column order are allowed, column names match case-insensitively, and a UTF-8 BOM is tolerated.",
+      "rationale": "The contract says exit 0 means 'a summary was produced', which leaves it unclear whether an empty summary counts. Tests will check this exit code."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "Yes: positive amounts are income, negative amounts are spending (a leading `-` means an expense). Refunds are just income.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Accept `YYYY-MM-DD`, `DD.MM.YYYY` and `DD/MM/YYYY`. Do not accept US `MM/DD/YYYY`. Invalid dates (e.g. `2024-02-30`, `13/25/2024`) make the row invalid and it goes to skipped_rows. Don't guess.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "Accept both `.` and `,` as decimal separator; my bank uses `,`. Rule: if the last `.` or `,` is followed by one or two digits, it is the decimal separator; every other `.`, `,` or space is a thousands separator. So `1234.56`, `1234,56`, `1,234.56`, `1.234,56`, `1 234,56` are all 1234.56, and `1,234` is 1234. Amounts never have more than two decimals. A leading `-` means expense. Currency symbols (€, $, £) next to the number are ignored. Use exact decimal arithmetic, rounded to two decimals only for output.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "Case-insensitive, whole-word match: `rent` matches \"RENT January\" and \"rent-payment\" but not \"Parent\" or \"Current\". A keyword may have several words (`whole foods`). If two rules match, the first rule in the file wins.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "If I didn't pass `--config` and `categories.toml` doesn't exist, still produce the summary with everything uncategorised and print a warning (also in `warnings`). If I passed `--config` with a path that doesn't exist or isn't valid, that's an error (exit 1). Also, ship an example `categories.toml` with a few typical rules.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q6",
+      "answer": "Positive amounts are income; refunds are just income, don't net them.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q7",
+      "answer": "Use your best judgement and state the assumption. (Known from my notes: if one of date/description/amount is missing from the header, that is an error, exit 1; extra columns and any order are fine, names match case-insensitively ignoring surrounding spaces; file is UTF-8, possibly with BOM.)",
+      "source": "answers.md"
+    }
+  ],
+  "assumptions": [
+    "Months are listed in chronological order, and only months with at least one valid transaction appear.",
+    "A month that has income but no expenses has `spending` \"0.00\" and an empty `top_categories`.",
+    "\"uncategorised\" competes for the top five like any other category (the contract example shows this).",
+    "Ties in category amount are broken by category name in ascending order, so the output is deterministic.",
+    "`spending` is the total of all expenses in the month, including uncategorised and categories outside the top five.",
+    "Rows with an empty description are kept; they cannot match a keyword, so they go to \"uncategorised\".",
+    "Rows with the wrong number of fields are skipped with a reason (e.g. \"wrong number of fields\").",
+    "A CSV line number is the physical line where the record starts (header = line 1). Blank lines are ignored but still counted.",
+    "CSV input is UTF-8, comma-delimited, with standard quoting, and all amounts are in one currency.",
+    "Warnings appear both on stderr and in the JSON `warnings` array; when `--format text` is used they go only to stderr.",
+    "Only the Python standard library is needed (tomllib, csv, decimal, argparse, json), so `requirements.txt` is empty or absent apart from test tooling (pytest).",
+    "The text format shows the same information as the JSON format, in a readable layout chosen by the implementer.",
+    "If a category name appears in more than one rule, its amounts are combined."
+  ],
+  "sizeProfile": {
+    "size": "S",
+    "rationale": "A single Python CLI component in a few files (parser, categoriser, summariser, output, tests), with no UI and no persistent state; the interface contract fixes the CLI and JSON shape, so no extra interface design is needed."
+  }
+}

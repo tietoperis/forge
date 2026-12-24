@@ -1,0 +1,87 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-23"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "The `setup` gate installs from `requirements-dev.txt`, but that file only appears once T-1 creates it. If the engine runs `setup` in a fresh checkout before T-1 (for example once at the start of the run, or before the first `unit` gate), the gate fails with 'No such file'. The `unit` and `acceptance` gates then have no `.venv/bin/python` to run.",
+    "suggestion": "Make the setup gate independent of task output, e.g. `python3 -m venv .venv && .venv/bin/python -m pip install -q 'pytest>=7'`. Keep requirements-dev.txt as documentation only, or have the plan create it before the first gate runs.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-7",
+      "REQ-8"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "Python's `\\d` matches any Unicode digit (for example full-width `２０２４-０１-１５` or Arabic-Indic digits), and both `int()` and `Decimal()` accept these. So dates and amounts outside the listed formats would be accepted when they should be skipped.",
+    "suggestion": "Compile the date and amount regexes with `re.ASCII`, or use `[0-9]` instead of `\\d`.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-10",
+      "REQ-7",
+      "REQ-11"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "The plan treats a row whose fields are all whitespace (for example `,,` or ` ; ; `) as a blank line and drops it silently. REQ-10 only exempts fully blank lines. Such a row is a real row with an empty date and should be reported as `unrecognised date ''`.",
+    "suggestion": "Ignore only rows where `row == []`, or where the physical line is empty or whitespace-only. Let `,,` go through normal validation, so it is reported with reason \"unrecognised date ''\".",
+    "criticId": "F-3"
+  },
+  {
+    "id": "F-4",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-20"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "Python's default decimal context has 28 digits of precision. Very long amounts would make sums round silently, which breaks the 'exact decimal' rule. `quantize` would also raise `InvalidOperation`, which surfaces as an unhandled traceback (exit 1 with no `banksummary: error:` message) instead of a controlled result.",
+    "suggestion": "Either raise the context precision (e.g. `decimal.getcontext().prec = 50`), or have `parse_amount` reject amounts with an unreasonable number of digits as `unrecognised amount`. One line either way.",
+    "criticId": "F-4"
+  },
+  {
+    "id": "F-5",
+    "status": "open",
+    "requirementIds": [],
+    "mechanism": "gate.acceptance",
+    "source": "gate",
+    "severity": "high",
+    "phase": "VERIFY",
+    "description": "acceptance failed in VERIFY round 0: =========================== short test summary info ============================ | FAILED tests/acceptance/test_acceptance.py::test_req_5_bom - TypeError: j() missing 1 required positional argument: 'csv' | 1 failed, 93 passed in 1.82s"
+  },
+  {
+    "id": "F-6",
+    "status": "open",
+    "requirementIds": [],
+    "mechanism": "gate.acceptance",
+    "source": "gate",
+    "severity": "high",
+    "phase": "VERIFY",
+    "description": "acceptance failed in VERIFY round 1: =========================== short test summary info ============================ | FAILED tests/acceptance/test_acceptance.py::test_req_5_bom - TypeError: j() missing 1 required positional argument: 'csv' | 1 failed, 93 passed in 1.82s"
+  },
+  {
+    "id": "F-7",
+    "status": "open",
+    "requirementIds": [],
+    "mechanism": "gate.acceptance",
+    "source": "gate",
+    "severity": "high",
+    "phase": "VERIFY",
+    "description": "acceptance failed in VERIFY round 2: =========================== short test summary info ============================ | FAILED tests/acceptance/test_acceptance.py::test_req_5_bom - TypeError: j() missing 1 required positional argument: 'csv' | 1 failed, 93 passed in 1.82s"
+  }
+]

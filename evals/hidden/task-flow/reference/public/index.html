@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskFlow</title>
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e4e7ec; --accent: #3b5bdb; --danger: #c92a2a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+  nav { width: 200px; background: var(--card); border-right: 1px solid var(--line); padding: 16px; }
+  nav a { display: block; padding: 6px 8px; color: var(--text); text-decoration: none; border-radius: 6px; }
+  nav a:hover, nav a:focus { background: var(--bg); }
+  main { flex: 1; padding: 24px; max-width: 1100px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 8px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .badge { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; background: var(--line); }
+  .high { background: #ffe3e3; } .medium { background: #fff3bf; } .low { background: #e6fcf5; }
+  .overdue { color: var(--danger); font-weight: 600; }
+  .muted { color: var(--muted); }
+  button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  input, select, textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+  #msg { position: fixed; bottom: 16px; right: 16px; }
+  @media (max-width: 700px) { body { flex-direction: column; } nav { width: auto; display: flex; overflow-x: auto; } .cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <strong>TaskFlow</strong>
+  <a href="#/">Dashboard</a><a href="#/projects">Projects</a><a href="#/tasks">Tasks</a><a href="#/board">Kanban</a>
+</nav>
+<main id="app" aria-live="polite">Loading…</main>
+<div id="msg" role="status"></div>
+<script>
+const STATUS = { todo: "Todo", in_progress: "In Progress", done: "Done" };
+const PRIO = { high: "High", medium: "Medium", low: "Low" };
+const app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmt = (d) => (d ? new Date(d + "T12:00:00").toLocaleDateString() : "");
+const flash = (t, bad) => { const m = document.getElementById("msg"); m.innerHTML = `<div class="card" style="color:${bad ? "var(--danger)" : "inherit"}">${esc(t)}</div>`; setTimeout(() => (m.innerHTML = ""), 2500); };
+async function api(method, path, body) {
+  const r = await fetch("/api" + path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = r.status === 204 ? null : await r.json();
+  if (!r.ok) throw new Error(typeof j?.error === "string" ? j.error : j?.error?.message ?? `HTTP ${r.status}`);
+  return j;
+}
+const taskLine = (t) => `<div class="card"><a href="#/task/${t.id}">${esc(t.title)}</a> <span class="badge">${STATUS[t.status]}</span> <span class="badge ${t.priority}">${PRIO[t.priority]}</span> <span class="muted">${esc(t.projectName)}</span> ${t.dueDate ? `<span class="${t.overdue ? "overdue" : "muted"}">${t.overdue ? "Overdue · " : "Due "}${fmt(t.dueDate)}</span>` : ""}</div>`;
+const options = (map, sel, blank) => (blank ? `<option value="">${blank}</option>` : "") + Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${v}</option>`).join("");
+
+function taskForm(t, projects, fixedProject) {
+  return `<form id="taskForm" class="card">
+    <label>Title <input name="title" required maxlength="150" value="${esc(t.title)}"></label>
+    <label>Project <select name="projectId" ${fixedProject ? "disabled" : ""}>${projects.map((p) => `<option value="${p.id}" ${p.id === (t.projectId ?? fixedProject) ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label>Status <select name="status">${options(STATUS, t.status ?? "todo")}</select></label>
+    <label>Priority <select name="priority">${options(PRIO, t.priority ?? "medium")}</select></label>
+    <label>Due <input type="date" name="dueDate" value="${t.dueDate ?? ""}"></label>
+    <label>Description <textarea name="description">${esc(t.description)}</textarea></label>
+    <button class="primary">Save</button></form>`;
+}
+function readTask(form, fixedProject) {
+  const f = new FormData(form);
+  return { title: f.get("title").trim(), projectId: fixedProject ?? Number(f.get("projectId")), status: f.get("status"), priority: f.get("priority"), dueDate: f.get("dueDate") || null, description: f.get("description") };
+}
+
+const views = {
+  async dashboard() {
+    const d = await api("GET", "/dashboard");
+    if (d.taskCount === 0 && d.projectCount === 0) return `<h1>Dashboard</h1><p class="muted">No projects or tasks yet. <a href="#/projects">Create your first project</a>.</p>`;
+    const stat = (l, v) => `<div class="card"><div class="muted">${l}</div><strong>${v}</strong></div>`;
+    return `<h1>Dashboard</h1><div class="grid">${stat("Projects", d.projectCount)}${stat("Tasks", d.taskCount)}${stat("Completed", d.completedCount)}${stat("Pending", d.pendingCount)}${stat("Overdue", d.overdueCount)}</div>
+      <h2>By status</h2><div class="grid">${Object.entries(d.byStatus).map(([k, v]) => stat(STATUS[k], v)).join("")}</div>
+      <h2>By priority</h2><div class="grid">${Object.entries(d.byPriority).map(([k, v]) => stat(PRIO[k], v)).join("")}</div>
+      <h2>Recent tasks</h2>${d.recentTasks.map(taskLine).join("") || '<p class="muted">No tasks yet.</p>'}`;
+  },
+  async projects() {
+    const ps = await api("GET", "/projects");
+    setTimeout(() => (document.getElementById("newProject").onsubmit = async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      try { await api("POST", "/projects", { name: f.get("name").trim(), description: f.get("description") }); flash("Project created"); render(); } catch (err) { flash(err.message, true); }
+    }));
+    return `<h1>Projects</h1><form id="newProject" class="card"><input name="name" required maxlength="100" placeholder="Project name" aria-label="Project name"> <input name="description" placeholder="Description" aria-label="Description"> <button class="primary">Create project</button></form>
+      ${ps.map((p) => `<div class="card"><a href="#/project/${p.id}">${esc(p.name)}</a> <span class="muted">${p.taskCount} tasks</span></div>`).join("") || '<p class="muted">No projects yet.</p>'}`;
+  },
+  async project(id) {
+    const [p, tasks, ps] = await Promise.all([api("GET", `/projects/${id}`), api("GET", `/tasks?projectId=${id}`), api("GET", "/projects")]);
+    setTimeout(() => {
+      document.getElementById("taskForm").onsubmit = async (e) => { e.preventDefault(); try { await api("POST", "/tasks", readTask(e.target, p.id)); flash("Task created"); render(); } catch (err) { flash(err.message, true); } };
+      document.getElementById("edit").onclick = async () => { const name = prompt("Project name", p.name); if (name === null) return; const desc = prompt("Description", p.description); try { await api("PATCH", `/projects/${id}`, { name: name.trim(), description: desc ?? p.description }); flash("Project saved"); render(); } catch (err) { flash(err.message, true); } };
+      document.getElementById("del").onclick = async () => { if (!confirm(`Delete "${p.name}" and its ${p.taskCount} tasks?`)) return; await api("DELETE", `/projects/${id}`); flash("Project deleted"); location.hash = "#/projects"; };
+    });
+    return `<h1>${esc(p.name)}</h1><p>${esc(p.description) || '<span class="muted">No description</span>'}</p>
+      <p>${p.taskCount} tasks · ${p.completedCount} completed · ${p.remainingCount} remaining · ${Math.round(p.completionPercentage)} %</p>
+      <button id="edit">Edit project</button> <button id="del">Delete project</button>
+      <h2>New task</h2>${taskForm({}, ps, p.id)}<h2>Tasks</h2>${tasks.map(taskLine).join("") || '<p class="muted">No tasks in this project.</p>'}`;
+  },
+  async tasks() {
+    const ps = await api("GET", "/projects");
+    setTimeout(() => {
+      const form = document.getElementById("filters");
+      const load = async () => {
+        const q = new URLSearchParams([...new FormData(form)].filter(([, v]) => v));
+        const ts = await api("GET", `/tasks?${q}`);
+        document.getElementById("list").innerHTML = ts.map(taskLine).join("") || '<p class="muted">No tasks match the filters.</p>';
+      };
+      form.oninput = load;
+      document.getElementById("clear").onclick = () => { form.reset(); load(); };
+      load();
+    });
+    return `<h1>Tasks</h1><form id="filters" class="card" onsubmit="return false">
+      <input name="search" placeholder="Search titles" aria-label="Search">
+      <select name="projectId" aria-label="Project"><option value="">All projects</option>${ps.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>
+      <select name="status" aria-label="Status">${options(STATUS, "", "Any status")}</select>
+      <select name="priority" aria-label="Priority">${options(PRIO, "", "Any priority")}</select>
+      <label>Due from <input type="date" name="dueFrom"></label> <label>to <input type="date" name="dueTo"></label>
+      <select name="sort" aria-label="Sort"><option value="">Recently updated</option><option value="createdAt">Created</option><option value="dueDate">Due date</option><option value="priority">Priority</option></select>
+      <button type="button" id="clear">Clear filters</button></form><div id="list">Loading…</div>`;
+  },
+  async board() {
+    const ts = await api("GET", "/tasks");
+    setTimeout(() => document.querySelectorAll("[data-move]").forEach((s) => (s.onchange = async () => { await api("PATCH", `/tasks/${s.dataset.move}`, { status: s.value }); flash("Status updated"); render(); })));
+    return `<h1>Kanban</h1><div class="cols">${Object.entries(STATUS).map(([k, v]) => `<section><h2>${v}</h2>${ts.filter((t) => t.status === k).map((t) => `<div class="card"><a href="#/task/${t.id}">${esc(t.title)}</a><div class="muted">${esc(t.projectName)}</div><span class="badge ${t.priority}">${PRIO[t.priority]}</span> ${t.dueDate ? `<span class="${t.overdue ? "overdue" : "muted"}">${fmt(t.dueDate)}</span>` : ""}<div><select data-move="${t.id}" aria-label="Status of ${esc(t.title)}">${options(STATUS, t.status)}</select></div></div>`).join("") || '<p class="muted">Empty</p>'}</section>`).join("")}</div>`;
+  },
+  async task(id) {
+    const [t, ps] = await Promise.all([api("GET", `/tasks/${id}`), api("GET", "/projects")]);
+    setTimeout(() => {
+      document.getElementById("taskForm").onsubmit = async (e) => { e.preventDefault(); try { await api("PATCH", `/tasks/${id}`, readTask(e.target)); flash("Task saved"); render(); } catch (err) { flash(err.message, true); } };
+      document.getElementById("del").onclick = async () => { if (!confirm(`Delete "${t.title}"?`)) return; await api("DELETE", `/tasks/${id}`); flash("Task deleted"); location.hash = "#/tasks"; };
+    });
+    return `<h1>${esc(t.title)}</h1>${t.overdue ? '<p class="overdue">This task is overdue.</p>' : ""}
+      <p class="muted">Created ${new Date(t.createdAt).toLocaleString()} · Updated ${new Date(t.updatedAt).toLocaleString()}</p>
+      ${taskForm(t, ps)}<button id="del">Delete task</button>`;
+  },
+};
+
+async function render() {
+  const [, view = "", id] = location.hash.split("/");
+  const fn = { "": views.dashboard, projects: views.projects, project: views.project, tasks: views.tasks, board: views.board, task: views.task }[view];
+  app.textContent = "Loading…";
+  try { app.innerHTML = fn ? await fn(id) : "<p>Not found.</p>"; } catch (e) { app.innerHTML = `<p class="overdue">Error: ${esc(e.message)}</p>`; }
+}
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "ambiguity",
+      "impact": "architecture",
+      "question": "When a project that still has tasks is deleted, should its tasks be deleted with it (cascade), or should the delete be refused with 409 until the project is empty?",
+      "suggestedAnswer": "Cascade. DELETE /api/projects/{id} returns 204 and removes all of the project's tasks too. The UI confirmation dialog says how many tasks will be deleted. 409 is not used for this.",
+      "rationale": "The prompt only says 'handle consistently' and 'no orphaned tasks'. Both options meet that, and the contract allows 409. Which one we pick changes what users and the API tests see."
+    },
+    {
+      "id": "Q2",
+      "category": "gap",
+      "impact": "scope",
+      "question": "When exactly should seed data be inserted on `npm start`?",
+      "suggestedAnswer": "Only when the schema is newly created, i.e. on the first start against a new or empty DATABASE_PATH file. Later starts never insert seed data again, even if the user has deleted every project.",
+      "rationale": "'Only when appropriate' could mean 'the database was just created' or 'there are no projects'. These differ after a user deletes everything and restarts. It also decides what tests see with a fresh DATABASE_PATH."
+    },
+    {
+      "id": "Q3",
+      "category": "ambiguity",
+      "impact": "detail",
+      "question": "Does 'pending' on the dashboard mean every task that is not Done (Todo + In Progress), or only Todo tasks?",
+      "suggestedAnswer": "Every task that is not done: pendingCount = todo + in_progress = taskCount − completedCount. Overdue tasks are counted in pendingCount as well.",
+      "rationale": "Both readings are plausible, they give different numbers, and dashboard statistics are tested."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "detail",
+      "question": "Which 'current date' decides whether a task is overdue: today's date in UTC, the server's local time zone, or the user's browser time zone?",
+      "suggestedAnswer": "Today's calendar date in the server process's local time zone (UTC unless TZ is set). The API computes `overdue`, and the UI shows that value. A task due today is not overdue.",
+      "rationale": "Near midnight, a task due 'yesterday' in one time zone is due 'today' in another. The `overdue` field and overdueCount depend on this."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How strict should input validation be? Specifically: whitespace trimming, length limits on descriptions, malformed due dates, invalid filter/sort query values, and ids that are not numbers.",
+      "suggestedAnswer": "Names and titles are trimmed. Whitespace-only is rejected with 400, and the length limits (1–100 for names, 1–150 for titles) apply after trimming. Descriptions are optional, up to 2000 characters. dueDate must be a real calendar date in YYYY-MM-DD or null, otherwise 400. Wrong JSON types give 400. An unknown status, priority or sort value, or a malformed dueFrom/dueTo in GET /api/tasks, gives 400. An unknown or malformed id in the path gives 404, and a projectId in the body that does not exist gives 404. Unknown body fields are ignored. Duplicate project names are allowed.",
+      "rationale": "Each of these decides whether an input is accepted or rejected. The prompt only states 'required' and the length ranges."
+    },
+    {
+      "id": "Q6",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How should search and sorting behave: is search case-sensitive, which way does the priority sort go, and what is the default order and tie-break?",
+      "suggestedAnswer": "Search is a case-insensitive substring match on the title, and an empty search means no filter. sort=priority goes high → medium → low. Without sort, the order is createdAt newest first. Ties are always broken by createdAt newest first, then by id.",
+      "rationale": "The contract names `priority` as a sort option but gives no direction, and it specifies neither the default order nor search case-sensitivity. Users see the result, and filtering tests depend on it."
+    },
+    {
+      "id": "Q7",
+      "category": "ambiguity",
+      "impact": "detail",
+      "question": "What counts as 'recent tasks' on the dashboard: the most recently created tasks or the most recently updated ones?",
+      "suggestedAnswer": "The 5 most recently updated tasks (updatedAt newest first), so a task that was just edited or moved on the Kanban board shows up.",
+      "rationale": "Both readings are common and give different lists in recentTasks."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "Cascade. Delete the project's tasks as well, in a consistent transaction. Require explicit confirmation and tell the user that associated tasks will also be deleted.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Seed only when the database has not already been initialized with the seed data. Do not duplicate seed data on every restart. Include at least two incomplete tasks with past due dates.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "Pending means any task whose status is not Done. Overdue tasks are incomplete, so they count as pending.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "Use Europe/Helsinki as the application timezone. A task is overdue when its due date is strictly before today's date in Europe/Helsinki and its status is not Done. A task due today is not overdue. Treat due dates as calendar dates, not timestamps.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "Use your best judgement and state the assumption. Fixed in the file: project names are trimmed and must be unique, ignoring case and surrounding whitespace, so duplicate project names are NOT allowed. Descriptions are optional. Due dates are optional. Every task must reference an existing project.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q6",
+      "answer": "Search is case-insensitive. Title search is mandatory, and description search is an optional enhancement. Priority sort is High, then Medium, then Low. The default sort is newest updated tasks first. All active filters combine with AND.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q7",
+      "answer": "Show the most recently created or updated tasks, using the updated timestamp as the primary sort criterion. The file does not give a count.",
+      "source": "answers.md"
+    }
+  ],
+  "assumptions": [
+    "The repository is empty, so we choose the stack: Node.js 24 + SQLite as the contract requires, one process serving the UI and the API.",
+    "Single user, no authentication or accounts.",
+    "Task defaults when omitted on POST: status 'todo', priority 'medium', description '', dueDate null.",
+    "A task can be moved to another existing project with PATCH projectId. A nonexistent projectId gives 404.",
+    "completionPercentage = round(completedCount / taskCount × 100) as an integer, and 0 when the project has no tasks.",
+    "Due dates in the past are accepted on create and edit.",
+    "Filtering by due date uses a from/to date range (dueFrom/dueTo) in the UI, matching the contract.",
+    "Kanban columns have no manual ordering within a column. Cards are ordered by the default sort. Drag-and-drop is provided together with a keyboard-accessible status selector on each card.",
+    "Any field changed with PATCH (including a status change) updates updatedAt. Editing or adding tasks does not change the project's updatedAt.",
+    "GET /api/projects is ordered by createdAt, newest first.",
+    "Server-side validation is the source of truth. Client-side validation mirrors the same rules for instant feedback.",
+    "Automated tests use a temporary DATABASE_PATH and never touch production data. The persistence tests restart the server against the same file."
+  ],
+  "sizeProfile": {
+    "size": "L",
+    "rationale": "The repository is empty, and the prompt asks for a full-stack app with six UI views, a JSON API fixed by the contract, and a persistent SQLite database with seed data."
+  }
+}

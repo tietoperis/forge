@@ -1,0 +1,156 @@
+[
+  {
+    "id": "F-1",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-19",
+      "REQ-21",
+      "REQ-14"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "Timestamps only have millisecond resolution, and ties are broken by id DESC. Take the REQ-19 example \"With no sort, after a PATCH to an older task, that task comes first\": a test creates A, then B, then PATCHes A straight away. If B's create and A's PATCH land in the same millisecond, which is realistic over localhost, A.updatedAt equals B.updatedAt and id DESC puts B first, so the test fails. The same race affects recentTasks ordering (REQ-21). The plan lists this as a risk but does not handle it.",
+    "suggestion": "Issue strictly increasing timestamps: keep a lastIssued value in the app (or read MAX(updated_at)) and, when now() is not later than it, use lastIssued + 1 ms. Use this for every createdAt/updatedAt write. Then updatedAt ordering always matches write order and the tiebreak never decides the result.",
+    "criticId": "F-1"
+  },
+  {
+    "id": "F-2",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-37",
+      "REQ-34"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "T-4 must make lint and typecheck pass for browser code in public/, but T-4 cannot edit eslint.config.js or tsconfig.json; only T-1 and T-5 own them. If T-1 does not already configure browser globals for public/** and a DOM lib for checkJs, T-4 is blocked until T-5 runs.",
+    "suggestion": "Add to T-1's acceptance: eslint.config.js applies `globals.browser` to public/** and `globals.node` to src/** and tests/**, and tsconfig includes lib [\"ES2023\",\"DOM\"] with noEmit true. Or add eslint.config.js and tsconfig.json to T-4's allowedPaths. Also require relative imports between browser modules (e.g. `./api.js`), not `/assets/...`, because tsc cannot resolve root-absolute paths.",
+    "criticId": "F-2"
+  },
+  {
+    "id": "F-3",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-37",
+      "REQ-35"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "medium",
+    "description": "`eslint .` and a tsconfig that includes all JS will also lint and typecheck tests/acceptance/**, which the Test Author writes and implementers may not edit. A lint or type error in those files would fail the lint and typecheck gates, and no implementer task can fix it.",
+    "suggestion": "Exclude tests/acceptance/** from the eslint config (ignores) and from tsconfig `include`/`exclude`. Alternatively state that the Test Author's files must pass the same config, but excluding them is simpler. Also ignore data/ and node_modules/.",
+    "criticId": "F-3"
+  },
+  {
+    "id": "F-4",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-21",
+      "REQ-35"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "Every new DATABASE_PATH is seeded, and createApp has no way to skip seeding. Tests that need empty or exact data, such as REQ-21 \"With no data: all counts 0\", the exact dashboard example and REQ-17 \"all tasks returned\", must first delete the seed projects. That works through the API but is easy to forget, and the plan says nothing about it.",
+    "suggestion": "Document in the module API (and the README) that a fresh DB contains seed data and that tests needing a clean slate should DELETE all projects first. Do not add a seed flag to the contract unless it is needed.",
+    "criticId": "F-4"
+  },
+  {
+    "id": "F-5",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-25"
+    ],
+    "mechanism": "critic",
+    "source": "critic",
+    "severity": "low",
+    "description": "Deep-link reloads such as /projects/5 only work if index.html references its assets with root-absolute URLs (`/assets/app.js`, `/assets/styles.css`). Relative URLs would resolve to /projects/assets/..., which hits the HTML fallback and leaves the page blank.",
+    "suggestion": "Add to T-1/T-4 acceptance: index.html uses absolute `/assets/...` URLs, and GET /projects/5 followed by GET /assets/app.js returns JavaScript with the right content type.",
+    "criticId": "F-5"
+  },
+  {
+    "id": "F-6",
+    "status": "fixed",
+    "requirementIds": [
+      "REQ-29"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "medium",
+    "location": "public/assets/views/tasks.js:50",
+    "description": "REQ-29 says: 'When no tasks match, an empty state is shown with a clear-filters action'. The empty state is `emptyState('No tasks found', 'Try changing or clearing the filters, or create a task.')` and has no action argument. The only Clear filters button is in the filter form above the list, not in the empty state.",
+    "suggestion": "Pass a 'Clear filters' button as the third argument to emptyState. It should run the same reset as clearBtn (empty every filter input, then call load()). Move that reset into a named function so both buttons share it.",
+    "target": "code"
+  },
+  {
+    "id": "F-7",
+    "status": "open",
+    "requirementIds": [
+      "REQ-26"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "public/assets/views/dashboard.js:52",
+    "description": "With no data, the dashboard empty state offers a 'Go to projects' link, not an action that creates a project. Creating one takes an extra click on the Projects page.",
+    "suggestion": "Add a 'Create project' button that calls openProjectForm() and reloads the dashboard on success. Keep or replace the link.",
+    "target": "code"
+  },
+  {
+    "id": "F-8",
+    "status": "open",
+    "requirementIds": [
+      "REQ-28"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "public/assets/views/project-detail.js:63",
+    "description": "REQ-28 asks for 'an empty state with a create-task action' when a project has no tasks. The empty state only has text pointing at the 'New task' button in the header. It has no action of its own.",
+    "suggestion": "Pass a 'Create task' button to emptyState that calls openTaskForm({ projectId: p.id }) and then load().",
+    "target": "code"
+  },
+  {
+    "id": "F-9",
+    "status": "open",
+    "requirementIds": [
+      "REQ-36"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "README.md:21",
+    "description": "REQ-36 says the README explains the stack choice. The 'Stack and architecture' section lists the modules but never says why this stack was picked (node:http, the built-in node:sqlite, a vanilla SPA, no runtime dependencies or build step).",
+    "suggestion": "Add 2–3 sentences of rationale, for example: no runtime dependencies, synchronous built-in SQLite makes transactions simple, and having no build step keeps `npm start` to a single command.",
+    "target": "code"
+  },
+  {
+    "id": "F-10",
+    "status": "open",
+    "requirementIds": [
+      "REQ-1"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "src/server.js:3",
+    "description": "A non-numeric PORT crashes the server with a raw stack trace. `PORT=abc node src/server.js` printed `RangeError [ERR_SOCKET_BAD_PORT]: ... Received type number (NaN)`.",
+    "suggestion": "Check PORT before calling startServer (an integer from 0 to 65535). If it is invalid, print a one-line error and exit 1.",
+    "target": "code"
+  },
+  {
+    "id": "F-11",
+    "status": "open",
+    "requirementIds": [
+      "REQ-1"
+    ],
+    "mechanism": "reviewer",
+    "source": "review",
+    "severity": "low",
+    "location": "tests/acceptance/persistence.test.js:14",
+    "description": "test_req_1_default_port_3000_and_no_setup returns early and passes when port 3000 is busy. In that case the 'Without PORT, the server listens on 3000' condition is silently not checked.",
+    "suggestion": "Call t.skip('port 3000 busy') rather than a bare return, so the missing check shows up in the report.",
+    "target": "test"
+  }
+]

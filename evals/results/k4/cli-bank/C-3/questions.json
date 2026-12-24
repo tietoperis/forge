@@ -1,0 +1,100 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "gap",
+      "impact": "architecture",
+      "question": "How does the CSV show whether a row is income or an expense? Is it one signed `amount` column, where negative means money going out and positive means money coming in?",
+      "suggestedAnswer": "Yes. A negative amount is an expense and a positive amount is income. Zero amounts count towards neither and are not skipped.",
+      "rationale": "The contract fixes the columns but not the sign convention. Some banks export expenses as positive numbers. If we guess the convention wrong, every total comes out inverted."
+    },
+    {
+      "id": "Q2",
+      "category": "gap",
+      "impact": "architecture",
+      "question": "Which date formats should the tool accept? If it accepts day/month formats, is 03/04/2024 read as 3 April (DD/MM) or as 4 March (MM/DD)?",
+      "suggestedAnswer": "Accept only ISO `YYYY-MM-DD`. Any other date skips the row with reason \"unrecognised date '<value>'\".",
+      "rationale": "Slash dates are ambiguous and would put transactions in the wrong month without any sign. The contract's example reason suggests strict parsing."
+    },
+    {
+      "id": "Q3",
+      "category": "ambiguity",
+      "impact": "scope",
+      "question": "How do positive amounts that match an expense rule work, such as a refund from \"tesco\"? Do they count as income, or do they reduce that category's spending?",
+      "suggestedAnswer": "Keep it simple: every positive amount counts as income and every negative amount counts as spending. Categories only rank expenses, so refunds do not reduce a category.",
+      "rationale": "This changes the income and spending figures and the category ranking the user sees. Netting refunds against a category could also make a category's total negative."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How should keywords match descriptions? And if a description matches keywords from more than one rule, which category wins?",
+      "suggestedAnswer": "A keyword matches if it appears anywhere in the description as a substring, ignoring case. If several rules match, the first one in the file wins.",
+      "rationale": "Users edit the config, so they need matching they can predict. Order-based priority is the simplest rule to explain."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What happens when the rules file is missing, either the default `categories.toml` or a path given with `--config`? And what happens when the file is invalid TOML or does not follow the rules format?",
+      "suggestedAnswer": "If `--config` is given and the file is missing or invalid, exit 1 with an error. If `--config` is omitted and `categories.toml` does not exist, add a warning and put everything in \"uncategorised\". If `categories.toml` exists but is invalid, exit 1.",
+      "rationale": "The contract does not say whether a missing config is fatal. Running the tool without any setup is useful, but a typo in a path the user gave explicitly should fail loudly."
+    },
+    {
+      "id": "Q6",
+      "category": "gap",
+      "impact": "detail",
+      "question": "Which amount formats should the tool accept? For example: currency symbols (£12.50), thousands separators (1,234.56), decimal commas (12,50), or more than two decimal places.",
+      "suggestedAnswer": "Accept plain decimals with an optional leading sign, such as -12.5 or 3000.00. Strip surrounding whitespace. Any other format skips the row with reason \"unrecognised amount '<value>'\". Use exact decimal arithmetic and round to 2 decimals only when printing.",
+      "rationale": "Allowing comma separators conflicts with the CSV delimiter and with decimal-comma formats. Strict parsing makes rejected rows show up in skipped_rows rather than giving silently wrong totals."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "Yes: a single signed amount column. Positive is income, negative is spending (a leading `-` means an expense). The file doesn't say anything about zero amounts, so use your best judgement and state the assumption on that.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Accept `YYYY-MM-DD`, `DD.MM.YYYY` and `DD/MM/YYYY`. Do not accept US `MM/DD/YYYY`. Dates that are not valid in these formats (e.g. `2024-02-30`, `13/25/2024`) make the row invalid and it is skipped. Don't guess.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "Positive amounts are income and negative amounts are spending. Refunds are just income; don't try to net them.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "Keywords match case-insensitively as whole words, not substrings: `rent` matches \"RENT January\" and \"rent-payment\" but not \"Parent\" or \"Current\". A keyword may contain several words (`whole foods`). If two rules match, the first rule in the file wins.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "If I didn't pass `--config` and `categories.toml` doesn't exist, still produce the summary with everything uncategorised and print a warning (also listed in `warnings`). If I passed `--config` with a path that doesn't exist or isn't valid, that's an error (exit 1). For an existing but invalid default `categories.toml`, use your best judgement and state the assumption.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q6",
+      "answer": "Accept both `.` and `,` as decimal separator; my bank exports use `,`. Thousands separators (`.`, `,`, space) may appear. Rule: if the last `.` or `,` is followed by one or two digits, it is the decimal separator; every other `.`, `,` or space is a thousands separator. So `1234.56`, `1234,56`, `1,234.56`, `1.234,56` and `1 234,56` are all 1234.56, and `1,234` is 1234. Amounts never have more than two decimals. A leading `-` means expense. A currency symbol (`€`, `$`, `£`) next to the number is ignored. Use exact decimal arithmetic, rounded to two decimals only for output. Invalid or empty amounts skip the row.",
+      "source": "answers.md"
+    }
+  ],
+  "assumptions": [
+    "The CSV is comma-delimited and UTF-8, with an optional BOM. Header names are matched case-insensitively, column order may vary and extra columns are ignored.",
+    "If the header is missing any of the date, description or amount columns, or the CSV cannot be read, the tool exits 1 with an error on stderr.",
+    "If the CSV has a header but no data rows, the tool exits 0 with an empty `months` list.",
+    "Rows with a wrong number of fields or an empty date or amount are skipped, with a reason, in skipped_rows. A blank description is allowed and is categorised as \"uncategorised\".",
+    "Months are listed in chronological order. Only months that have at least one included transaction appear.",
+    "Categories with equal amounts are ordered by category name, alphabetically. \"uncategorised\" competes for the top five like any other category.",
+    "A month with no expenses has spending \"0.00\" and an empty top_categories list. A month with no income has income \"0.00\".",
+    "Text output shows the same information as JSON output, and also lists skipped rows. Skipped rows and warnings are also written to stderr in text mode.",
+    "The tool needs only the standard library (tomllib, csv, decimal, argparse), so requirements.txt is empty or absent. Tests use pytest or unittest.",
+    "A keyword that appears in more than one rule produces a warning. The first rule wins."
+  ],
+  "sizeProfile": {
+    "size": "M",
+    "rationale": "A single CLI with no UI or database, but it has a fixed public interface (CLI, TOML rules format, JSON output, exit codes) and several parts: CSV parsing, rule matching, aggregation and two output formats."
+  }
+}

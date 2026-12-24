@@ -1,0 +1,112 @@
+{
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "gap",
+      "impact": "scope",
+      "question": "What should DELETE /books/{id} and DELETE /members/{id} do when the book or member has loans: (a) an active loan, (b) only returned loans?",
+      "suggestedAnswer": "(a) An active loan means 409 and nothing is deleted. (b) Only returned loans: the delete succeeds with 204, and the past loans stay readable through GET /loans with their original bookId/memberId.",
+      "rationale": "The contract defines DELETE and 409 but not this case. Cascading deletes, blocking deletes and keeping history each lead to a different schema and different results the user can see."
+    },
+    {
+      "id": "Q2",
+      "category": "gap",
+      "impact": "detail",
+      "question": "Must member emails be unique, and how strictly is the email format checked?",
+      "suggestedAnswer": "Emails must be unique, compared case-insensitively. A duplicate gets 409. The format check is simple: a local part, '@', and a domain that contains a dot. Anything else gets 400.",
+      "rationale": "This decides whether some inputs are accepted or rejected, for example a second member with the same email."
+    },
+    {
+      "id": "Q3",
+      "category": "gap",
+      "impact": "detail",
+      "question": "How is isbn validated, and can two books share an ISBN (for example, several copies of the same title)?",
+      "suggestedAnswer": "isbn is optional. If given, it must be a valid ISBN-10 or ISBN-13: hyphens and spaces are ignored and the checksum is checked, otherwise 400. It is not unique, because each copy is its own book record. It is stored as the client sent it.",
+      "rationale": "Each copy can only be lent to one member, so it is unclear whether a book is a title or a physical copy. Checking ISBN format changes which inputs are accepted."
+    },
+    {
+      "id": "Q4",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What counts as a valid title, author or name? Specifically: are whitespace-only strings, very long strings and unknown extra fields allowed?",
+      "suggestedAnswer": "Values are trimmed. An empty result, a wrong type or a missing field gets 400. The maximum length is 200 characters, and longer values get 400. Unknown extra fields are ignored. Trimmed values are stored.",
+      "rationale": "The prompt asks for input validation without rules, and these choices decide accept or reject for common inputs."
+    },
+    {
+      "id": "Q5",
+      "category": "gap",
+      "impact": "detail",
+      "question": "For GET /loans: if memberId refers to a member that does not exist, should the response be 404 or an empty array? And how should active=false or other values be handled?",
+      "suggestedAnswer": "An unknown memberId gets 404, because the contract uses 404 for a resource that does not exist. active=true returns only open loans. active=false returns only returned loans. Leaving active out returns all loans. Any other value gets 400.",
+      "rationale": "The contract only defines active=true. Whether the response is 404 or an empty array is something tests can see."
+    },
+    {
+      "id": "Q6",
+      "category": "gap",
+      "impact": "detail",
+      "question": "What should POST /loans/{id}/return do when the loan has already been returned?",
+      "suggestedAnswer": "Return 409 and leave the original returnedAt unchanged.",
+      "rationale": "The alternative, accepting it again and returning 200, is also reasonable. Either way the response is observable."
+    },
+    {
+      "id": "Q7",
+      "category": "ambiguity",
+      "impact": "detail",
+      "question": "Which status should a malformed id get: in the path (for example GET /books/abc) and in the body (for example bookId: true or missing)?",
+      "suggestedAnswer": "A path id that is not a valid id gets 404. In the POST /loans body, a missing bookId or memberId, or one of the wrong type, gets 400. A well-formed id that does not exist gets 404.",
+      "rationale": "The contract separates 400 from 404, but a malformed path id could reasonably be either."
+    }
+  ],
+  "answers": [
+    {
+      "questionId": "Q1",
+      "answer": "(a) A member or book with an unreturned loan can't be deleted: 409. (b) If all its loans have been returned, deletion is allowed (204) and the loan records stay; GET /loans/{id} still returns them.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q2",
+      "answer": "Emails are unique, compared case-insensitively; a duplicate is 409. Email must look like an email address. Name must be non-empty.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q3",
+      "answer": "isbn is optional. If given it must be a valid ISBN-10 or ISBN-13 including the check digit, with optional hyphens or spaces. Several books may share an ISBN, as copies of the same title.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q4",
+      "answer": "title and author must be non-empty after trimming spaces; member name must be non-empty. Wrong types are 400 and must not be converted. Unknown extra fields are ignored. A body that isn't valid JSON is 400.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q5",
+      "answer": "Use your best judgement and state the assumption.",
+      "source": "judgement"
+    },
+    {
+      "questionId": "Q6",
+      "answer": "Returning an already-returned loan is a 409. Returning an unknown loan is a 404. The return date is the server's current time as an ISO 8601 UTC timestamp, and clients can't choose it.",
+      "source": "answers.md"
+    },
+    {
+      "questionId": "Q7",
+      "answer": "In the POST /loans body, wrong types such as \"bookId\": true are 400. A book or member that doesn't exist is 404. Malformed path ids aren't covered, so use your best judgement and state the assumption.",
+      "source": "answers.md"
+    }
+  ],
+  "assumptions": [
+    "returnedAt and loanedAt are set by the server to the current UTC time; clients cannot supply them (POST /loans/{id}/return has no body).",
+    "No due dates, overdue tracking, fines, authentication, pagination or update (PUT/PATCH) endpoints.",
+    "Ids are positive integers returned as JSON numbers (SQLite autoincrement).",
+    "The three-book limit counts only active (not yet returned) loans; a 4th concurrent loan is 409.",
+    "Borrowing a book already on active loan is 409; when several conflicts apply, existence checks (404) come before conflict checks (409).",
+    "A malformed JSON body or a non-object body returns 400.",
+    "Loan rules are enforced atomically in a SQLite transaction so concurrent requests cannot exceed the limits.",
+    "Lists are returned in ascending id order.",
+    "Automated tests run with `npm test` against a temporary database; README documents install, build, start, env vars and testing."
+  ],
+  "sizeProfile": {
+    "size": "M",
+    "rationale": "A public HTTP API with three resources, business rules and SQLite persistence, but no UI, so it is more than one component yet short of L."
+  }
+}

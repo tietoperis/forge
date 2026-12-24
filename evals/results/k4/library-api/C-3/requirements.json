@@ -1,0 +1,443 @@
+[
+  {
+    "id": "REQ-1",
+    "text": "The project root has a package.json. Running npm install, then npm run build (if defined), then npm start starts the service on Node.js 24. The service is written in TypeScript and stores data in SQLite.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "In a fresh checkout, `npm install && npm run build --if-present && npm start` starts the service without errors.",
+      "Source files are TypeScript, and the database is an SQLite file."
+    ]
+  },
+  {
+    "id": "REQ-2",
+    "text": "The service listens on the TCP port given by PORT, or 3000 if PORT is not set.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With PORT=4123, GET http://localhost:4123/health returns 200.",
+      "With PORT unset, the service answers on port 3000."
+    ]
+  },
+  {
+    "id": "REQ-3",
+    "text": "The service uses the SQLite file at DATABASE_PATH. It creates the file and its schema on start if they do not exist, and data persists across restarts.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With DATABASE_PATH pointing to a file that does not exist, the service starts and the file is created.",
+      "A book created before a restart is still returned by GET /books/{id} after the restart with the same DATABASE_PATH."
+    ]
+  },
+  {
+    "id": "REQ-4",
+    "text": "GET /health returns status 200 once the service is ready to accept requests.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "After start-up, GET /health returns 200."
+    ]
+  },
+  {
+    "id": "REQ-5",
+    "text": "Request and response bodies are JSON. Success responses with a body, and all error responses, have Content-Type application/json.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "The response to POST /books has a Content-Type header starting with application/json.",
+      "A 404 response has a JSON body."
+    ]
+  },
+  {
+    "id": "REQ-6",
+    "text": "Error responses use status 400 (invalid input), 404 (a resource in the path or body does not exist) or 409 (conflict with the current state). The JSON body has an `error` field containing a string message.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Every 400, 404 or 409 response body is a JSON object whose `error` field is a non-empty string."
+    ]
+  },
+  {
+    "id": "REQ-7",
+    "text": "When a request has several faults, the service reports invalid input (400) before a missing resource (404), and a missing resource before a conflict (409).",
+    "kind": "functional",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "POST /loans with {\"bookId\": true, \"memberId\": 999999} returns 400.",
+      "POST /loans with an unknown memberId and a bookId that is already on loan returns 404."
+    ]
+  },
+  {
+    "id": "REQ-8",
+    "text": "Resource ids are integers assigned by the service and returned as JSON numbers. Ids are not reused after a delete.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "assumption",
+    "acceptance": [
+      "The `id` of a created book, member or loan is a JSON integer.",
+      "Create book A, delete it, then create book B. B's id differs from A's id."
+    ]
+  },
+  {
+    "id": "REQ-9",
+    "text": "loanedAt and returnedAt are set by the server to the current time, as ISO 8601 UTC strings with milliseconds (e.g. 2026-11-17T08:00:00.000Z). Clients cannot supply these fields.",
+    "kind": "constraint",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "loanedAt matches /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/ and lies within a few seconds of the request time.",
+      "If POST /loans includes \"loanedAt\": \"2000-01-01T00:00:00.000Z\", the field is ignored and loanedAt is the current time."
+    ]
+  },
+  {
+    "id": "REQ-10",
+    "text": "POST /books with a valid body creates a book and returns 201 with {id, title, author, isbn}. title and author are trimmed. isbn is null when it is not given.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "POST /books {\"title\": \" Dune \", \"author\": \"Frank Herbert\"} returns 201 with {\"id\": <int>, \"title\": \"Dune\", \"author\": \"Frank Herbert\", \"isbn\": null}.",
+      "POST /books {\"title\": \"Dune\", \"author\": \"Frank Herbert\", \"isbn\": \"978-0-306-40615-7\"} returns 201 with isbn \"978-0-306-40615-7\"."
+    ]
+  },
+  {
+    "id": "REQ-11",
+    "text": "POST /books returns 400 when title or author is missing, is not a string, or is empty after trimming. Values of other types are never converted.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "{\"author\": \"X\"} returns 400.",
+      "{\"title\": 5, \"author\": \"X\"} returns 400.",
+      "{\"title\": \"   \", \"author\": \"X\"} returns 400.",
+      "{\"title\": \"T\", \"author\": null} returns 400."
+    ]
+  },
+  {
+    "id": "REQ-12",
+    "text": "When isbn is given, it must be a string that is a valid ISBN-10 or ISBN-13 with a correct check digit after removing hyphens and spaces. An ISBN-10 may end in X or x. Otherwise the request returns 400. If isbn is null or absent, the book has no ISBN. The isbn is stored and returned as submitted, trimmed.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "\"9780306406157\", \"978-0-306-40615-7\", \"978 0 306 40615 7\", \"0306406152\", \"0-306-40615-2\" and \"0-8044-2957-X\" are accepted with 201.",
+      "\"978-0-306-40615-8\" (wrong check digit) returns 400.",
+      "\"0306406153\" (wrong check digit) returns 400.",
+      "\"12345\", \"\", \"abc\" and 9780306406157 (a number, not a string) return 400.",
+      "{\"title\": \"T\", \"author\": \"A\", \"isbn\": null} returns 201 with isbn null."
+    ]
+  },
+  {
+    "id": "REQ-13",
+    "text": "Several books may have the same ISBN. ISBN is not unique, and each book record is one copy.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Two POST /books requests with isbn \"9780306406157\" both return 201, with different ids."
+    ]
+  },
+  {
+    "id": "REQ-14",
+    "text": "GET /books returns 200 with an array of all books ordered by id ascending. GET /books/{id} returns 200 with that book, or 404 if it does not exist.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "After creating two books, GET /books returns an array containing both, in id order.",
+      "GET /books/{id} for a created book returns the same object as the POST response.",
+      "GET /books/999999 returns 404."
+    ]
+  },
+  {
+    "id": "REQ-15",
+    "text": "DELETE /books/{id} returns 204 with no body and removes the book. It returns 404 if the book does not exist, and 409 if the book has an unreturned loan.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Deleting a book that was never loaned returns 204, and a following GET /books/{id} returns 404.",
+      "Deleting a book with an active loan returns 409, and the book still exists.",
+      "Deleting a book whose loans are all returned returns 204.",
+      "DELETE /books/999999 returns 404."
+    ]
+  },
+  {
+    "id": "REQ-16",
+    "text": "POST /members with a valid body creates a member and returns 201 with {id, name, email}. name and email are trimmed, and email is stored with its case as submitted.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "POST /members {\"name\": \"Ada\", \"email\": \"Ada@Example.com\"} returns 201 with {\"id\": <int>, \"name\": \"Ada\", \"email\": \"Ada@Example.com\"}."
+    ]
+  },
+  {
+    "id": "REQ-17",
+    "text": "POST /members returns 400 when name is missing, is not a string, or is empty after trimming. It also returns 400 when email is missing, is not a string, or does not look like an email address. An email address here has exactly one @, no whitespace, a non-empty local part, and a domain containing a dot with non-empty labels.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "{\"email\": \"a@b.com\"} returns 400.",
+      "{\"name\": \"  \", \"email\": \"a@b.com\"} returns 400.",
+      "{\"name\": 5, \"email\": \"a@b.com\"} returns 400.",
+      "Emails \"plainaddress\", \"a@b\", \"@b.com\", \"a b@c.com\", \"a@@b.com\" and \"a@b.\" return 400.",
+      "Email \"first.last+tag@sub.example.org\" is accepted."
+    ]
+  },
+  {
+    "id": "REQ-18",
+    "text": "Member emails are unique, compared case-insensitively. Creating a member with an email that already exists returns 409. The uniqueness check applies only to valid input, so format errors give 400 first.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "After creating a member with \"ada@example.com\", POST /members with \"ADA@Example.COM\" returns 409.",
+      "Two members with different emails can both be created."
+    ]
+  },
+  {
+    "id": "REQ-19",
+    "text": "GET /members returns 200 with an array of all members ordered by id ascending. GET /members/{id} returns 200 with that member, or 404 if it does not exist.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "After creating two members, GET /members returns both, in id order.",
+      "GET /members/999999 returns 404."
+    ]
+  },
+  {
+    "id": "REQ-20",
+    "text": "DELETE /members/{id} returns 204 with no body and removes the member. It returns 404 if the member does not exist, and 409 if the member has an unreturned loan.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Deleting a member with no loans returns 204, and a following GET /members/{id} returns 404.",
+      "Deleting a member with an active loan returns 409.",
+      "Deleting a member whose loans are all returned returns 204.",
+      "DELETE /members/999999 returns 404."
+    ]
+  },
+  {
+    "id": "REQ-21",
+    "text": "When a book or member is deleted, its returned loans are kept unchanged. GET /loans/{id} and GET /loans still return them with the original bookId and memberId.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Create a loan, return it, then delete the book and the member. GET /loans/{loanId} returns 200 with the original bookId, memberId, loanedAt and returnedAt."
+    ]
+  },
+  {
+    "id": "REQ-22",
+    "text": "If the email of a deleted member is used again, a new member can be created with it.",
+    "kind": "functional",
+    "priority": "could",
+    "source": "assumption",
+    "acceptance": [
+      "Create a member with x@y.com, delete it, then POST /members with x@y.com. The request returns 201."
+    ]
+  },
+  {
+    "id": "REQ-23",
+    "text": "POST /loans {bookId, memberId} creates a loan and returns 201 with {id, bookId, memberId, loanedAt, returnedAt: null}.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "For an existing book B and member M that are both free, POST /loans {\"bookId\": B, \"memberId\": M} returns 201 with bookId B, memberId M, a timestamp in loanedAt and returnedAt null."
+    ]
+  },
+  {
+    "id": "REQ-24",
+    "text": "POST /loans returns 400 when bookId or memberId is missing or is not a JSON integer. Values of other types are never converted.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "{\"bookId\": true, \"memberId\": 1} returns 400.",
+      "{\"bookId\": \"1\", \"memberId\": 1} returns 400.",
+      "{\"bookId\": 1.5, \"memberId\": 1} returns 400.",
+      "{\"memberId\": 1} returns 400."
+    ]
+  },
+  {
+    "id": "REQ-25",
+    "text": "POST /loans returns 404 when bookId or memberId is a well-formed integer that does not refer to an existing book or member, including one that has been deleted.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "{\"bookId\": 999999, \"memberId\": M} returns 404.",
+      "{\"bookId\": B, \"memberId\": 999999} returns 404."
+    ]
+  },
+  {
+    "id": "REQ-26",
+    "text": "A book can be on loan to only one member at a time. POST /loans for a book that already has an unreturned loan returns 409, whoever holds it, including the same member.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "After member M1 borrows book B, a loan of B for M2 returns 409.",
+      "After M1 borrows B, a second loan of B for M1 returns 409.",
+      "After the loan of B is returned, a new loan of B for M2 returns 201."
+    ]
+  },
+  {
+    "id": "REQ-27",
+    "text": "A member can have at most three unreturned loans. POST /loans for a member who already has three returns 409. Returned loans do not count towards the limit.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Member M borrows books B1, B2 and B3, each with 201. A loan of B4 for M returns 409.",
+      "After M returns B1, a loan of B4 for M returns 201."
+    ]
+  },
+  {
+    "id": "REQ-28",
+    "text": "When a loan request breaks both the book-on-loan rule and the three-loan limit, the service returns 409. Which of the two rules it reports is not specified.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "M1 has three active loans and book B is on loan to M2. POST /loans {B, M1} returns 409 with any error message."
+    ]
+  },
+  {
+    "id": "REQ-29",
+    "text": "The loan rules hold under concurrent requests. Each availability check and its loan insert run atomically, so a book never has two unreturned loans and a member never has more than three.",
+    "kind": "non_functional",
+    "priority": "should",
+    "source": "assumption",
+    "acceptance": [
+      "Ten parallel POST /loans requests for the same free book and different members produce exactly one 201 and nine 409s.",
+      "Five parallel requests for one member with no loans and five different books produce exactly three 201s."
+    ]
+  },
+  {
+    "id": "REQ-30",
+    "text": "POST /loans/{id}/return needs no request body. It sets returnedAt to the current time and returns 200 with the updated loan.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "Returning an active loan returns 200 with returnedAt set to an ISO 8601 UTC timestamp no earlier than loanedAt, and other fields unchanged.",
+      "A following GET /loans/{id} shows the same returnedAt."
+    ]
+  },
+  {
+    "id": "REQ-31",
+    "text": "POST /loans/{id}/return returns 409 for a loan that is already returned, and leaves the original returnedAt unchanged. It returns 404 for an unknown loan.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "Returning the same loan twice: the second request returns 409, and GET /loans/{id} still shows the first returnedAt.",
+      "POST /loans/999999/return returns 404."
+    ]
+  },
+  {
+    "id": "REQ-32",
+    "text": "GET /loans/{id} returns 200 with the loan, or 404 if it does not exist.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "GET /loans/{id} for a created loan returns the same object as the POST response.",
+      "GET /loans/999999 returns 404."
+    ]
+  },
+  {
+    "id": "REQ-33",
+    "text": "GET /loans returns 200 with an array of loans ordered by id ascending. memberId={id} limits it to that member's loans. active=true returns only unreturned loans and active=false only returned ones. The two filters can be combined, and without filters all loans are returned.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "With loans L1 (M1, active), L2 (M1, returned) and L3 (M2, active): GET /loans returns [L1, L2, L3].",
+      "GET /loans?memberId=M1 returns [L1, L2].",
+      "GET /loans?active=true returns [L1, L3].",
+      "GET /loans?active=false returns [L2].",
+      "GET /loans?memberId=M1&active=true returns [L1]."
+    ]
+  },
+  {
+    "id": "REQ-34",
+    "text": "GET /loans with a memberId that is a well-formed integer but has no matching member returns 200 and an empty array. A memberId that is not an integer returns 400. Any active value other than 'true' or 'false' returns 400.",
+    "kind": "functional",
+    "priority": "should",
+    "source": "assumption",
+    "acceptance": [
+      "GET /loans?memberId=999999 returns 200 [].",
+      "GET /loans?memberId=abc returns 400.",
+      "GET /loans?active=yes returns 400."
+    ]
+  },
+  {
+    "id": "REQ-35",
+    "text": "A path id that is not a well-formed integer returns 404, the same as an id that does not exist.",
+    "kind": "functional",
+    "priority": "should",
+    "source": "assumption",
+    "acceptance": [
+      "GET /books/abc returns 404.",
+      "DELETE /members/1.5 returns 404.",
+      "POST /loans/xyz/return returns 404."
+    ]
+  },
+  {
+    "id": "REQ-36",
+    "text": "A POST body that is not valid JSON, or valid JSON that is not an object, returns 400 on POST /books, POST /members and POST /loans. Unknown extra fields are ignored and are not echoed back.",
+    "kind": "functional",
+    "priority": "must",
+    "source": "answer",
+    "acceptance": [
+      "POST /books with body '{\"title\": ' (malformed) and Content-Type application/json returns 400 with a JSON error body.",
+      "POST /members with body '[1,2]' returns 400.",
+      "POST /books {\"title\": \"T\", \"author\": \"A\", \"extra\": 1} returns 201, and the response has no `extra` field."
+    ]
+  },
+  {
+    "id": "REQ-37",
+    "text": "Requests to unknown routes return 404 with a JSON error body.",
+    "kind": "functional",
+    "priority": "could",
+    "source": "assumption",
+    "acceptance": [
+      "GET /nope returns 404 with an `error` field."
+    ]
+  },
+  {
+    "id": "REQ-38",
+    "text": "The project includes automated tests that run with npm test against a temporary database. They cover the loan rules, validation and status codes.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "`npm test` exits 0 on a fresh checkout after npm install.",
+      "The tests include cases for the three-loan limit, a double loan of the same book, returning a loan twice, ISBN validation and duplicate email."
+    ]
+  },
+  {
+    "id": "REQ-39",
+    "text": "A README explains how to install, build, start and test the service, and documents PORT and DATABASE_PATH.",
+    "kind": "non_functional",
+    "priority": "must",
+    "source": "prompt",
+    "acceptance": [
+      "README.md exists at the project root and contains the commands npm install, npm start and npm test, and mentions PORT and DATABASE_PATH."
+    ]
+  }
+]

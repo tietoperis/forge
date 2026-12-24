@@ -1,0 +1,355 @@
+[
+  {
+    "id": "name-not-trimmed",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "  const name = v.trim();",
+        "  const name = v;"
+      ]
+    ],
+    "expectFail": [
+      "REQ-2"
+    ]
+  },
+  {
+    "id": "name-unique-case-sensitive",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "const nameKey = (name: string) => name.trim().toLowerCase();",
+        "const nameKey = (name: string) => name.trim();"
+      ]
+    ],
+    "expectFail": [
+      "REQ-3"
+    ]
+  },
+  {
+    "id": "no-cascade",
+    "note": "Project deletion leaves orphaned tasks",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "REFERENCES projects(id) ON DELETE CASCADE",
+        "REFERENCES projects(id)"
+      ],
+      [
+        "db.exec(\"PRAGMA foreign_keys = ON\");",
+        "db.exec(\"PRAGMA foreign_keys = OFF\");"
+      ]
+    ],
+    "expectFail": [
+      "REQ-4"
+    ]
+  },
+  {
+    "id": "title-limit-200",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "export const MAX_TITLE_LENGTH = 150;",
+        "export const MAX_TITLE_LENGTH = 200;"
+      ]
+    ],
+    "expectFail": [
+      "REQ-6"
+    ]
+  },
+  {
+    "id": "unknown-project-accepted",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        " || !one(\"SELECT 1 FROM projects WHERE id = ?\", v)",
+        ""
+      ],
+      [
+        "db.exec(\"PRAGMA foreign_keys = ON\");",
+        "db.exec(\"PRAGMA foreign_keys = OFF\");"
+      ]
+    ],
+    "expectFail": [
+      "REQ-7"
+    ]
+  },
+  {
+    "id": "unknown-project-is-400",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "throw new HttpError(404, `project ${v} not found`);",
+        "throw new HttpError(400, `project ${v} not found`);"
+      ]
+    ],
+    "expectFail": [
+      "REQ-7"
+    ]
+  },
+  {
+    "id": "invalid-enum-accepted",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "if (typeof v !== \"string\" || !values.includes(v as T))",
+        "if (typeof v !== \"string\")"
+      ]
+    ],
+    "expectFail": [
+      "REQ-8"
+    ]
+  },
+  {
+    "id": "default-priority-low",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "b.priority === undefined ? \"medium\"",
+        "b.priority === undefined ? \"low\""
+      ]
+    ],
+    "expectFail": [
+      "REQ-8"
+    ]
+  },
+  {
+    "id": "due-date-utc-shift",
+    "note": "Date parsed as UTC midnight and formatted in the server time zone",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "or null\");\n  return v;",
+        "or null\");\n  return new Date(v).toLocaleDateString(\"en-CA\");"
+      ]
+    ],
+    "expectFail": [
+      "REQ-9"
+    ]
+  },
+  {
+    "id": "updated-at-not-touched",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "next.projectId, ts, t.id,",
+        "next.projectId, t.updated_at, t.id,"
+      ]
+    ],
+    "expectFail": [
+      "REQ-10"
+    ]
+  },
+  {
+    "id": "done-is-final",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "status: b.status === undefined ? t.status : enumValue(b.status, STATUSES, \"status\"),",
+        "status: b.status === undefined ? t.status : t.status === \"done\" ? (() => { throw new HttpError(409, \"task is done\"); })() : enumValue(b.status, STATUSES, \"status\"),"
+      ]
+    ],
+    "expectFail": [
+      "REQ-11"
+    ]
+  },
+  {
+    "id": "overdue-includes-today",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "task.due_date < today",
+        "task.due_date <= today"
+      ]
+    ],
+    "expectFail": [
+      "REQ-12"
+    ]
+  },
+  {
+    "id": "done-can-be-overdue",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        " && task.status !== \"done\"",
+        ""
+      ]
+    ],
+    "expectFail": [
+      "REQ-12"
+    ]
+  },
+  {
+    "id": "server-local-date",
+    "note": "Uses the server's own time zone instead of Europe/Helsinki",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "new Intl.DateTimeFormat(\"en-CA\", { timeZone: TIME_ZONE, year:",
+        "new Intl.DateTimeFormat(\"en-CA\", { year:"
+      ]
+    ],
+    "expectFail": [
+      "REQ-12"
+    ]
+  },
+  {
+    "id": "pending-excludes-overdue",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "pendingCount: count((t) => t.status !== \"done\"),",
+        "pendingCount: count((t) => t.status !== \"done\" && !isOverdue(t, today)),"
+      ]
+    ],
+    "expectFail": [
+      "REQ-13"
+    ]
+  },
+  {
+    "id": "recent-by-created",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "ORDER BY t.updated_at DESC, t.id DESC LIMIT ?",
+        "ORDER BY t.created_at DESC, t.id DESC LIMIT ?"
+      ]
+    ],
+    "expectFail": [
+      "REQ-14"
+    ]
+  },
+  {
+    "id": "empty-project-100-percent",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "r.total === 0 ? 0 :",
+        "r.total === 0 ? 100 :"
+      ]
+    ],
+    "expectFail": [
+      "REQ-15"
+    ]
+  },
+  {
+    "id": "search-case-sensitive",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "\"instr(lower(t.title), lower(?)) > 0\"",
+        "\"instr(t.title, ?) > 0\""
+      ]
+    ],
+    "expectFail": [
+      "REQ-17"
+    ]
+  },
+  {
+    "id": "filters-or",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        ".join(\" AND \")",
+        ".join(\" OR \")"
+      ]
+    ],
+    "expectFail": [
+      "REQ-18"
+    ]
+  },
+  {
+    "id": "due-to-exclusive",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "\"t.due_date IS NOT NULL AND t.due_date <= ?\"",
+        "\"t.due_date IS NOT NULL AND t.due_date < ?\""
+      ]
+    ],
+    "expectFail": [
+      "REQ-18"
+    ]
+  },
+  {
+    "id": "priority-sort-alphabetical",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "CASE t.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END",
+        "t.priority"
+      ]
+    ],
+    "expectFail": [
+      "REQ-19"
+    ]
+  },
+  {
+    "id": "default-sort-created",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "const DEFAULT_ORDER = \"t.updated_at DESC, t.id DESC\";",
+        "const DEFAULT_ORDER = \"t.created_at DESC, t.id DESC\";"
+      ]
+    ],
+    "expectFail": [
+      "REQ-19"
+    ]
+  },
+  {
+    "id": "error-body-without-error-field",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "send(e.status, { error: e.message })",
+        "send(e.status, { message: e.message })"
+      ]
+    ],
+    "expectFail": [
+      "REQ-20"
+    ]
+  },
+  {
+    "id": "in-memory-database",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "new DatabaseSync(path)",
+        "new DatabaseSync(\":memory:\")"
+      ]
+    ],
+    "expectFail": [
+      "REQ-21"
+    ]
+  },
+  {
+    "id": "seed-on-every-start",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "  if (db.prepare(\"SELECT 1 FROM meta WHERE key = 'seeded'\").get()) return;\n",
+        ""
+      ],
+      [
+        "CREATE UNIQUE INDEX IF NOT EXISTS projects_name_key ON projects(name_key);",
+        ""
+      ]
+    ],
+    "expectFail": [
+      "REQ-22"
+    ]
+  },
+  {
+    "id": "no-seed-data",
+    "file": "src/app.ts",
+    "replace": [
+      [
+        "  seed(db, now());\n",
+        ""
+      ]
+    ],
+    "expectFail": [
+      "REQ-22"
+    ]
+  }
+]

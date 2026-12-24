@@ -1,0 +1,309 @@
+{
+  "spec": "cli-bank",
+  "scoredAt": "2026-11-18T12:29:33.424Z",
+  "durationMs": 713,
+  "setup": [
+    {
+      "step": "venv",
+      "ok": true
+    }
+  ],
+  "totals": {
+    "passed": 29,
+    "failed": 6,
+    "total": 35,
+    "passRate": 0.8285714285714286
+  },
+  "perRequirement": {
+    "REQ-1": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-2": {
+      "passed": 1,
+      "total": 2
+    },
+    "REQ-3": {
+      "passed": 0,
+      "total": 5
+    },
+    "REQ-4": {
+      "passed": 2,
+      "total": 3
+    },
+    "REQ-5": {
+      "passed": 6,
+      "total": 6
+    },
+    "REQ-6": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-7": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-8": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-9": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-10": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-11": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-12": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-13": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-14": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-15": {
+      "passed": 4,
+      "total": 4
+    },
+    "REQ-16": {
+      "passed": 1,
+      "total": 1
+    },
+    "REQ-17": {
+      "passed": 2,
+      "total": 2
+    },
+    "REQ-18": {
+      "passed": 1,
+      "total": 1
+    }
+  },
+  "tests": [
+    {
+      "name": "REQ-13 REQ-14 REQ-15 REQ-17: basic monthly summary in JSON",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 23
+    },
+    {
+      "name": "REQ-17: text format is the default and names each month",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 20
+    },
+    {
+      "name": "REQ-18: missing arguments is a usage error (exit 2)",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-1: columns in any order, any case, with extra columns",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-1: UTF-8 byte-order mark before the header",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 20
+    },
+    {
+      "name": "REQ-2 REQ-3: semicolon-separated file with decimal commas",
+      "file": "cli.test.mjs",
+      "status": "failed",
+      "durationMs": 20,
+      "error": "exit status 1; stderr: banksummary: error: CSV file tx.csv: header row is missing column(s) date, description, amount (found: date;description;amount)\n\n\n1 !== 0\n"
+    },
+    {
+      "name": "REQ-2: quoted fields may contain the separator",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-3: decimal comma in a comma-separated file (quoted)",
+      "file": "cli.test.mjs",
+      "status": "failed",
+      "durationMs": 19,
+      "error": "month 2024-01 missing; months: "
+    },
+    {
+      "name": "REQ-3: thousands separators in several styles",
+      "file": "cli.test.mjs",
+      "status": "failed",
+      "durationMs": 19,
+      "error": "exit status 1; stderr: banksummary: error: CSV file tx.csv: header row is missing column(s) date, description, amount (found: date;description;amount)\n\n\n1 !== 0\n"
+    },
+    {
+      "name": "REQ-3: a comma followed by three digits is a thousands separator",
+      "file": "cli.test.mjs",
+      "status": "failed",
+      "durationMs": 19,
+      "error": "exit status 1; stderr: banksummary: error: CSV file tx.csv: header row is missing column(s) date, description, amount (found: date;description;amount)\n\n\n1 !== 0\n"
+    },
+    {
+      "name": "REQ-3: currency symbols are ignored",
+      "file": "cli.test.mjs",
+      "status": "failed",
+      "durationMs": 19,
+      "error": "exit status 1; stderr: banksummary: error: CSV file tx.csv: header row is missing column(s) date, description, amount (found: date;description;amount)\n\n\n1 !== 0\n"
+    },
+    {
+      "name": "REQ-4: DD.MM.YYYY and DD/MM/YYYY are day-first",
+      "file": "cli.test.mjs",
+      "status": "failed",
+      "durationMs": 19,
+      "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n-   '2024-04',\n-   '2024-06',\n    '2024-07'\n  ]\n"
+    },
+    {
+      "name": "REQ-4 REQ-5: US month-first date is rejected and reported, not reinterpreted",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-4 REQ-5: impossible date is reported",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-5: unparseable amount is skipped with its line number; the rest is summarised",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 20
+    },
+    {
+      "name": "REQ-5: empty lines are ignored silently and line numbers stay physical",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-5: a row with the wrong number of fields is skipped",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-5: empty amount or date is invalid; empty description is valid",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-6: unreadable CSV file exits 1 with an error message",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-6: a missing required column exits 1",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-7: categories.toml in the working directory is the default",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-7: --config selects another rules file",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-8: keywords match whole words, case-insensitively",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-8: multi-word keywords match as a phrase",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-9: the first matching rule in file order wins",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-10: missing default rules file still gives a summary with a warning",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-11: --config pointing to a missing file exits 1",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-11: an invalid rules file exits 1",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-12: the project ships an example categories.toml that is a valid rules file",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-13: several years are separate months, oldest first, empty months omitted",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-14: positive refunds are income, not reduced spending",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "REQ-15: at most five categories, largest first, ties alphabetical",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-15: uncategorised competes for the top five",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-15: a month with only income has an empty category list",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 18
+    },
+    {
+      "name": "REQ-16: arithmetic is exact and output has two decimals",
+      "file": "cli.test.mjs",
+      "status": "passed",
+      "durationMs": 20
+    }
+  ]
+}

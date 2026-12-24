@@ -1,0 +1,54 @@
+{
+  "branch": "A",
+  "spec": "library-api",
+  "rep": 1,
+  "outcome": "done",
+  "scored": true,
+  "startedAt": "2026-11-18T17:02:36Z",
+  "finishedAt": "2026-11-18T17:07:11Z",
+  "durationS": "275",
+  "forge": {
+    "commit": "47552a4d47a5d609c7835bd84abd244f8d238e7f",
+    "dirty": false
+  },
+  "claudeCode": "2.1.311 (Claude Code)",
+  "paths": {
+    "work": "/Users/einoperamaa/forge-runs/k4/library-api/A-1/work",
+    "log": "/Users/einoperamaa/forge-runs/k4/library-api/A-1/log"
+  },
+  "input": {
+    "/Users/einoperamaa/projects/forge/evals/specs/library-api/prompt.md": "b305ee1ea91a0d866776fbbc1b3a8a3b1c4a42b44e05324c1aa329dcb68cad8d",
+    "/Users/einoperamaa/projects/forge/evals/specs/library-api/interface.md": "69d406466103dc452d73d329573aa42a96f25f51223ab28fea4b3d5c8c0ea931"
+  },
+  "forgeVersion": null,
+  "promptVersions": null,
+  "flags": null,
+  "modelArg": "opus",
+  "models": [
+    "claude-opus-5-5"
+  ],
+  "turns": [
+    {
+      "turn": 1,
+      "numTurns": 20,
+      "isError": false,
+      "subtype": "success",
+      "outputTokens": 30855,
+      "costUsdEquivalent": 1.0481148
+    }
+  ],
+  "continuedWithNoAnswer": false,
+  "usage": {
+    "outputTokens": 30855
+  },
+  "score": {
+    "passed": 30,
+    "total": 31,
+    "passRate": 0.967741935483871,
+    "file": "score.json"
+  },
+  "interfaceCheck": {
+    "verdict": "ok",
+    "reason": "1/31 tests failed"
+  }
+}
